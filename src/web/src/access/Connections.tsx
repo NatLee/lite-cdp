@@ -1,7 +1,7 @@
 import { Check, Copy, KeyRound, Link, ShieldCheck, X } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { accessRequest } from "./api";
-import { providerErrorMessage } from "./navigation";
+import { providerDisabledText, providerErrorMessage } from "./navigation";
 import type { AuditEvent, Client, Credential, Overview, Provider, Transport, Usage } from "./types";
 import "./access.css";
 
@@ -152,7 +152,7 @@ export function Connections({ isAdmin }: { isAdmin: boolean }) {
       <section className="access-section" aria-labelledby="access-identities"><header><p className="access-rubric">01 / 帳號綁定</p><h2 id="access-identities"><Link size={20}/>保留原帳號，增加登入方式</h2><p>只綁定目前本人。解除後仍可使用原密碼登入，不依相同 email 合併帳號。</p></header><div>
         <div className="access-provider-grid">{providers.map(provider => {
           const identity = overview.identities.find(item => item.provider === provider.provider);
-          return <div className="access-provider" key={provider.provider}><h3>{provider.name}</h3>{identity ? <><p>已綁定 · {identity.subject_mask}</p><p className="access-meta">綁定 {date(identity.linked_at)}<br/>最後登入 {date(identity.last_login_at)}</p><button className="btn btn-secondary" disabled={busy} onClick={() => void perform(() => accessRequest<void>(`/identities/${encodeURIComponent(identity.id)}`, "DELETE"))}>解除 {provider.name} 綁定</button></> : <><p>{provider.enabled ? "尚未綁定" : provider.disabled_reason ?? "尚未設定登入供應商"}</p><button className="btn btn-secondary" disabled={busy || !provider.enabled} onClick={() => void bind(provider)}>綁定 {provider.name}</button></>}</div>;
+          return <div className="access-provider" key={provider.provider}><h3>{provider.name}</h3>{identity ? <><p>已綁定 · {identity.subject_mask}</p><p className="access-meta">綁定 {date(identity.linked_at)}<br/>最後登入 {date(identity.last_login_at)}</p><button className="btn btn-secondary" disabled={busy} onClick={() => void perform(() => accessRequest<void>(`/identities/${encodeURIComponent(identity.id)}`, "DELETE"))}>解除 {provider.name} 綁定</button></> : <><p>{provider.enabled ? "尚未綁定" : providerDisabledText(provider.disabled_reason)}</p><button className="btn btn-secondary" disabled={busy || !provider.enabled} onClick={() => void bind(provider)}>綁定 {provider.name}</button></>}</div>;
         })}</div>
       </div></section>
       <section className="access-section" aria-labelledby="access-credentials"><header><p className="access-rubric">02 / API 金鑰</p><h2 id="access-credentials"><KeyRound size={20}/>把權限交給指定工具</h2><p>金鑰承接目前帳號的資料權限。停用帳號、移除資料權限或撤銷金鑰後，下一次請求即拒絕。</p></header><div>

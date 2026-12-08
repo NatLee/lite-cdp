@@ -1,0 +1,920 @@
+/*
+ * Final visual layer. Loaded last (see main.tsx) so one set of tokens decides
+ * surfaces, rules, radii and type for every screen in both themes.
+ * Rules checked by docs/frontend_style_audit.py still apply here:
+ * spacing in 4px steps, weights 400/600, no backdrop-filter.
+ */
+:root {
+  --ui-bg: #f5f6f1;
+  --ui-surface: #ffffff;
+  --ui-surface-2: #f1f3ec;
+  --ui-rule: #e1e4d9;
+  --ui-rule-strong: #cdd2c2;
+  --ui-ink: #171b14;
+  --ui-muted: #5b6451;
+  --ui-accent: #596d00;
+  --ui-accent-soft: #eef3d6;
+  --ui-shadow: 0 1px 2px rgb(23 27 20 / 0.05);
+  --ui-radius: 12px;
+  --ui-radius-sm: 8px;
+  /* the route instrument stays dark in both themes */
+  --ink-bg: #171a15;
+  --ink-bg-2: #1f231c;
+  --ink-rule: #333929;
+  --ink-text: #f1f3ea;
+  --ink-muted: #b3bba6;
+  --ink-accent: #c7e45b;
+
+  --color-zinc-100: #eceee6;
+  --color-zinc-200: #e1e4d9;
+  --color-zinc-300: #cdd2c2;
+
+  --atlas-paper: var(--ui-surface);
+  --atlas-rule: var(--ui-rule);
+  --atlas-grid: var(--ui-rule);
+  --atlas-muted: var(--ui-muted);
+  --atlas-accent: var(--ui-accent);
+  --signal-bg: var(--ui-bg);
+  --signal-surface: var(--ui-surface);
+  --signal-ink: var(--ui-ink);
+  --signal-muted: var(--ui-muted);
+  --signal-rule: var(--ui-rule);
+  --signal-accent: var(--ui-accent);
+}
+html.dark {
+  --ui-bg: #111310;
+  --ui-surface: #1a1d18;
+  --ui-surface-2: #22261f;
+  --ui-rule: #2f3429;
+  --ui-rule-strong: #454b3d;
+  --ui-ink: #f1f3ea;
+  --ui-muted: #b0b8a3;
+  --ui-accent: #c7e45b;
+  --ui-accent-soft: #2a311c;
+  --ui-shadow: none;
+  --ink-bg: #1a1d18;
+  --ink-bg-2: #22261f;
+
+  --color-zinc-700: #454b3d;
+  --color-zinc-800: #2f3429;
+  --color-zinc-900: #1a1d18;
+  --color-zinc-950: #111310;
+
+  --atlas-paper: var(--ui-surface);
+  --atlas-rule: var(--ui-rule);
+  --atlas-grid: var(--ui-rule);
+  --atlas-muted: var(--ui-muted);
+  --atlas-accent: var(--ui-accent);
+  --signal-bg: var(--ui-bg);
+  --signal-surface: var(--ui-surface);
+  --signal-ink: var(--ui-ink);
+  --signal-muted: var(--ui-muted);
+  --signal-rule: var(--ui-rule);
+  --signal-accent: var(--ui-accent);
+}
+
+html {
+  line-height: 1.6;
+}
+body,
+.dark body {
+  background: var(--ui-bg);
+  color: var(--ui-ink);
+}
+:focus-visible {
+  outline: 2px solid var(--ui-accent);
+  outline-offset: 2px;
+}
+
+/* ---- shared components ---- */
+.card {
+  border: 1px solid var(--ui-rule);
+  border-radius: var(--ui-radius);
+  background: var(--ui-surface);
+  box-shadow: var(--ui-shadow);
+}
+.btn,
+.input {
+  border-radius: var(--ui-radius-sm);
+}
+.btn {
+  min-height: 36px;
+  padding: 8px 16px;
+  font-size: 13px;
+}
+.btn-secondary {
+  border-color: var(--ui-rule-strong);
+  background: var(--ui-surface);
+  color: var(--ui-ink);
+}
+.btn-secondary:hover {
+  background: var(--ui-surface-2);
+}
+.input {
+  min-height: 40px;
+  border-color: var(--ui-rule-strong);
+  background: var(--ui-surface);
+  font-size: 14px;
+}
+.dark .input {
+  background: var(--ui-bg);
+}
+.label {
+  margin-bottom: 8px;
+  font-size: 13px;
+  color: var(--ui-ink);
+}
+.hint {
+  font-size: 13px;
+  line-height: 1.7;
+  color: var(--ui-muted);
+}
+.th {
+  padding: 12px 16px;
+  font-size: 12px;
+  letter-spacing: 0.02em;
+  color: var(--ui-muted);
+  background: var(--ui-surface-2);
+}
+.td {
+  padding: 16px;
+  vertical-align: middle;
+}
+tbody tr {
+  transition: background-color 0.12s;
+}
+tbody tr:hover {
+  background: color-mix(in srgb, var(--ui-surface-2) 60%, transparent);
+}
+.card > table,
+.card > div > table {
+  border-radius: var(--ui-radius);
+}
+.card {
+  overflow-wrap: anywhere;
+}
+
+/* quiet labels: sans, sentence tracking; mono is kept for numbers and code */
+.eyebrow,
+.signal-kicker,
+.access-rubric,
+.registration-rubric,
+.observatory-heading .eyebrow,
+.observatory-section-title > span,
+.installation-signal > .eyebrow,
+.atlas-login-story .eyebrow,
+.flightplan-top,
+.flightplan-labels,
+.flightplan-caption,
+.journey-controls label > span,
+.journey-lanes > span,
+.observatory-coordinate > span,
+.cohort-row-title > span,
+.focus-cross span {
+  font-family: var(--font-sans);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  line-height: 1.5;
+}
+.registration-rubric {
+  opacity: 1;
+  color: var(--ui-muted);
+}
+
+/* ---- header ---- */
+.atlas-header {
+  background: #171a15;
+  border-bottom: 1px solid #2c3125;
+}
+.atlas-masthead {
+  min-height: 64px;
+  padding: 12px 32px;
+  border-bottom: 1px solid #2c3125;
+}
+.atlas-header .brand > span > span:first-child {
+  font-size: 20px;
+  letter-spacing: -0.03em;
+}
+.atlas-header .brand > span > span:last-child {
+  font: 600 12px/1.4 var(--font-sans);
+  letter-spacing: 0.12em;
+  margin-top: 0;
+  color: var(--ink-accent);
+}
+.atlas-header .atlas-motto {
+  border-color: #333929;
+  color: var(--ink-muted);
+  font-size: 13px;
+}
+.atlas-header .atlas-account {
+  gap: 16px;
+  font-size: 13px;
+}
+.atlas-header .atlas-account [role="radiogroup"] {
+  background: #23271f;
+  border-radius: var(--ui-radius-sm);
+}
+.atlas-header .atlas-account [role="radio"] {
+  border-radius: 4px;
+  color: var(--ink-muted);
+}
+.atlas-header .atlas-account [role="radio"][aria-checked="true"] {
+  background: #3a4130;
+  color: var(--ink-accent);
+}
+.atlas-navigation {
+  min-height: 48px;
+  padding: 0 32px;
+  gap: 4px;
+  background: #171a15;
+  border: 0;
+}
+.atlas-navigation select {
+  width: 180px;
+  min-height: 32px;
+  margin: 0 16px 0 0;
+  padding: 4px 28px 4px 12px;
+  border: 1px solid #333929;
+  border-radius: var(--ui-radius-sm);
+  background: #23271f;
+  color: var(--ink-text);
+  font-size: 13px;
+}
+.atlas-navigation .atlas-nav-link {
+  height: 32px;
+  padding: 4px 12px;
+  gap: 8px;
+  border: 0;
+  border-radius: var(--ui-radius-sm);
+  font-size: 13px;
+  color: #c9cfbd;
+}
+.atlas-header .atlas-nav-link:hover {
+  background: #23271f;
+  color: #fff;
+}
+.atlas-navigation .atlas-nav-link[aria-current="page"] {
+  background: #2f3624;
+  color: #e7f7a6;
+  font-weight: 600;
+}
+.atlas-mobile {
+  background: var(--ui-surface);
+}
+.atlas-mobile .atlas-navigation {
+  padding: 8px 0;
+  background: transparent;
+}
+.atlas-mobile .atlas-navigation select {
+  width: 100%;
+  min-height: 40px;
+  margin: 0 0 12px;
+  border-color: var(--ui-rule-strong);
+  background: var(--ui-surface);
+  color: var(--ui-ink);
+  font-size: 14px;
+}
+.atlas-mobile .atlas-navigation .atlas-nav-link {
+  height: 44px;
+  padding: 8px 12px;
+  font-size: 14px;
+  color: var(--ui-ink);
+}
+.atlas-mobile .atlas-navigation .atlas-nav-link:hover {
+  background: var(--ui-surface-2);
+  color: var(--ui-ink);
+}
+.atlas-mobile .atlas-navigation .atlas-nav-link[aria-current="page"] {
+  background: var(--ui-accent-soft);
+  color: var(--ui-accent);
+}
+.atlas-mobile .atlas-account [role="radiogroup"] {
+  background: var(--ui-surface-2);
+}
+.atlas-mobile .atlas-account [role="radio"] {
+  min-height: 36px;
+}
+
+/* ---- page frame ---- */
+.page-body {
+  max-width: 1440px;
+}
+.page-body > div:first-child {
+  margin-bottom: 24px;
+}
+.page-body > div:first-child h1 {
+  font-size: 28px;
+  line-height: 1.3;
+  letter-spacing: -0.02em;
+}
+.page-body > div:first-child h1 + p,
+.page-body > div:first-child p {
+  font-size: 14px;
+  line-height: 1.7;
+  color: var(--ui-muted);
+}
+
+/* ---- overview: stats ---- */
+.atlas-metrics {
+  gap: 16px;
+  padding: 0;
+  margin-top: 24px;
+  border: 0;
+  background: transparent;
+}
+.atlas-metrics .atlas-stat,
+.atlas-metrics .atlas-stat:first-child {
+  padding: 20px 24px;
+  border: 1px solid var(--ui-rule);
+  border-radius: var(--ui-radius);
+  background: var(--ui-surface);
+  box-shadow: var(--ui-shadow);
+}
+.atlas-stat > p:first-of-type {
+  font-family: var(--font-sans);
+  font-size: 32px;
+  font-weight: 600;
+  line-height: 1.3;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+  color: var(--ui-ink);
+}
+.observatory-section-title {
+  align-items: baseline;
+  gap: 16px;
+  margin-top: 40px;
+  padding: 0 0 16px;
+  border-top: 0;
+}
+.observatory-section-title > span {
+  color: var(--ui-accent);
+}
+.observatory-section-title h2 {
+  font-size: 22px;
+  letter-spacing: -0.02em;
+}
+.observatory-section-title p {
+  font-size: 13px;
+}
+.atlas-insights {
+  gap: 24px;
+  margin-top: 24px;
+}
+.atlas-insights > section {
+  border-top: 1px solid var(--ui-rule);
+}
+
+/* ---- overview: journey instrument ---- */
+.journey-observatory {
+  overflow: hidden;
+  border: 1px solid var(--ink-rule);
+  border-radius: var(--ui-radius);
+  background: var(--ink-bg);
+  color: var(--ink-text);
+}
+.observatory-heading {
+  padding: 28px 32px 24px;
+  background: transparent;
+  border-bottom: 1px solid var(--ink-rule);
+}
+.observatory-heading .eyebrow {
+  color: var(--ink-accent);
+}
+.observatory-heading h2 {
+  margin: 8px 0;
+  font-size: 26px;
+  letter-spacing: -0.02em;
+}
+.observatory-heading p {
+  font-size: 13px;
+  line-height: 1.7;
+  color: var(--ink-muted);
+}
+.observatory-coordinate > svg {
+  border: 0;
+}
+@media (min-width: 1101px) {
+  .observatory-body {
+    grid-template-columns: 248px minmax(0, 1fr);
+  }
+}
+.visitor-selector {
+  padding: 8px 8px 16px;
+  background: transparent;
+  border-right: 1px solid var(--ink-rule);
+}
+.visitor-selector-title {
+  padding: 12px 12px 12px;
+  border-bottom: 0;
+  color: var(--ink-muted);
+}
+.visitor-selector > button {
+  padding: 12px;
+  border: 0;
+  border-radius: var(--ui-radius-sm);
+  color: #d9ddcf;
+}
+.visitor-selector > button:hover {
+  background: var(--ink-bg-2);
+}
+.visitor-selector > button[aria-pressed="true"] {
+  background: #2f3624;
+  color: #fff;
+}
+.visitor-selector b {
+  font-size: 13px;
+}
+.visitor-index {
+  font-size: 12px;
+  color: #8d9681;
+}
+.visitor-selector > a {
+  padding: 16px 12px 0;
+  font-size: 13px;
+  color: var(--ink-accent);
+}
+.selected-visitor {
+  padding: 16px 24px;
+  background: transparent;
+  border-bottom: 1px solid var(--ink-rule);
+  font-size: 13px;
+  color: var(--ink-muted);
+}
+.selected-visitor b {
+  font-size: 14px;
+}
+.selected-visitor a {
+  font-size: 13px;
+  color: var(--ink-accent);
+}
+.journey-controls label > span {
+  color: var(--ink-muted);
+}
+.journey-controls select {
+  min-height: 36px;
+  padding: 8px 28px 8px 12px;
+  border: 1px solid var(--ink-rule);
+  border-radius: var(--ui-radius-sm);
+  background: var(--ink-bg-2);
+  font-size: 13px;
+  color: var(--ink-text);
+}
+.journey-session-count > strong {
+  font: 600 36px/1 var(--font-sans);
+  letter-spacing: -0.02em;
+  color: var(--ink-accent);
+}
+.journey-instrument {
+  background-image: none;
+  border-top: 1px solid var(--ink-rule);
+  border-bottom: 1px solid var(--ink-rule);
+}
+.journey-lanes {
+  background: transparent;
+  border-right: 1px solid var(--ink-rule);
+}
+.journey-lanes {
+  width: 104px;
+}
+.journey-lanes > span {
+  letter-spacing: 0.02em;
+  color: var(--ink-text);
+}
+.journey-lanes small {
+  color: var(--ink-muted);
+}
+.journey-scroll {
+  scrollbar-color: #454b3d transparent;
+}
+.journey-focus dl {
+  border-left-color: var(--ink-rule);
+}
+.focus-description > strong {
+  font-size: 14px;
+}
+.journey-footnote {
+  border-top-color: var(--ink-rule);
+}
+.person-event-ledger .journey-map {
+  background: var(--ink-bg);
+}
+
+/* ---- overview: audience grid and traffic ---- */
+.engagement-atlas {
+  border: 1px solid var(--ui-rule);
+  border-radius: var(--ui-radius);
+  background: var(--ui-surface);
+  box-shadow: var(--ui-shadow);
+}
+.engagement-heading,
+.dark .engagement-heading {
+  padding: 24px 32px;
+  background: transparent;
+}
+.engagement-heading h2 {
+  font-size: 22px;
+  letter-spacing: -0.02em;
+}
+.engagement-heading p,
+.traffic-heading p {
+  font-size: 13px;
+  line-height: 1.7;
+}
+.audience-total strong {
+  font-size: 36px;
+  letter-spacing: -0.02em;
+}
+.cohort-cell,
+.dark .cohort-cell {
+  background-image: none;
+  color: var(--ui-muted);
+}
+.cohort-cell:hover,
+.dark .cohort-cell:hover {
+  background-color: var(--ui-surface-2);
+}
+.cohort-count strong {
+  font: 600 26px/1 var(--font-sans);
+  letter-spacing: -0.02em;
+  color: var(--ui-ink);
+}
+.cohort-column b,
+.cohort-row-title b {
+  font-size: 14px;
+}
+.traffic-heading h3 {
+  letter-spacing: -0.02em;
+}
+.traffic-switch,
+.dark .traffic-switch {
+  border-radius: var(--ui-radius-sm);
+  background: var(--ui-surface-2);
+}
+.traffic-switch button {
+  border-radius: 4px;
+  font-size: 13px;
+}
+.traffic-switch button[aria-pressed="true"] {
+  background: var(--ui-surface);
+  box-shadow: var(--ui-shadow);
+  font-weight: 600;
+}
+.traffic-readout {
+  font-size: 13px;
+}
+.traffic-readout b {
+  letter-spacing: -0.02em;
+}
+
+/* ---- install & settings workbench ---- */
+.signal-hero {
+  border: 1px solid var(--ink-rule);
+  border-radius: var(--ui-radius);
+  background: #171a15;
+}
+.signal-hero:before {
+  content: none;
+}
+.signal-hero h2 {
+  font-size: clamp(28px, 3.2vw, 44px);
+  line-height: 1.3;
+  letter-spacing: -0.02em;
+  margin: 8px 0 16px;
+}
+.signal-hero-index,
+.signal-status {
+  border-color: var(--ink-rule);
+}
+.signal-hero-index b {
+  font: 600 20px/1 var(--font-mono);
+}
+.signal-status {
+  font-size: 13px;
+}
+.signal-panel {
+  border: 1px solid var(--ui-rule);
+  border-radius: var(--ui-radius);
+  background: var(--ui-surface);
+  box-shadow: var(--ui-shadow);
+}
+.signal-section-heading h2 {
+  font-size: clamp(22px, 2vw, 26px);
+  letter-spacing: -0.02em;
+}
+.signal-chip {
+  border-color: var(--ui-rule-strong);
+  border-radius: 999px;
+  padding: 4px 12px;
+  font-size: 12px;
+}
+.policy-toggle small,
+.integration-rules p,
+.signal-data-note p,
+.receipt-body,
+.identity-result p,
+.pipeline-stage small,
+.sim-log li,
+.policy-preview,
+.policy-footer > span,
+.policy-legacy,
+.identity-count span,
+.integration-reference {
+  font-size: 13px;
+}
+.policy-fields > label {
+  font-size: 13px;
+  font-weight: 600;
+}
+.policy-fields .input {
+  border-color: var(--ui-rule-strong);
+  font-weight: 400;
+}
+.policy-preview,
+.signal-policy-summary,
+.receipt-result,
+.identity-pipeline {
+  border-radius: var(--ui-radius-sm);
+  border-color: var(--ui-rule);
+}
+.policy-preview,
+.signal-policy-summary {
+  background: var(--ui-surface-2);
+  border-color: transparent;
+}
+.signal-code {
+  border: 1px solid var(--ink-rule);
+  border-radius: var(--ui-radius-sm);
+  background: #171a15;
+  overflow: hidden;
+}
+.signal-code pre {
+  font-size: 13px;
+}
+.signal-code > button {
+  border: 1px solid #454b3d;
+  border-radius: var(--ui-radius-sm);
+  background: #23271f;
+}
+.framework-tabs button {
+  padding: 12px 16px;
+  border-bottom-width: 2px;
+  font-size: 14px;
+}
+.framework-tabs button[aria-selected="true"] {
+  background: transparent;
+}
+.sim-actions .btn {
+  font-size: 13px;
+}
+.sim-devices button {
+  border-radius: var(--ui-radius-sm);
+  border-color: var(--ui-rule-strong);
+  font-size: 13px;
+}
+.sim-devices button[aria-pressed="true"] {
+  border: 1px solid var(--ui-accent);
+  padding-left: 12px;
+  background: var(--ui-accent-soft);
+}
+.pipeline-stage .input {
+  font-size: 13px;
+}
+.pipeline-stage .label {
+  font-size: 13px;
+}
+.identity-count b {
+  font: 600 56px/1 var(--font-sans);
+  letter-spacing: -0.03em;
+}
+.signal-data-note {
+  border-top: 1px solid var(--ui-rule);
+}
+.installation-signal {
+  border-radius: var(--ui-radius);
+  background: #171a15;
+}
+.instrument-guide > ol > li > span {
+  border-radius: var(--ui-radius-sm);
+}
+.ledger-section-heading {
+  background: var(--ui-surface-2);
+  color: var(--ui-muted);
+}
+
+/* ---- login / registration ---- */
+.atlas-login-story {
+  background: #171a15;
+  background-image: none;
+}
+.atlas-login-story h2 {
+  font-size: clamp(32px, 3.6vw, 44px);
+  font-weight: 600;
+  letter-spacing: -0.02em;
+}
+.atlas-login-story p {
+  font-size: 14px;
+  color: var(--ink-muted);
+}
+.login-flightplan {
+  border: 1px solid var(--ink-rule);
+  border-radius: var(--ui-radius);
+  background: #1f231c;
+}
+.flightplan-route:before {
+  background: #5d6650;
+}
+.flightplan-route i {
+  outline: 0;
+  border-color: var(--ink-muted);
+  background: #171a15;
+}
+.flightplan-route i:nth-child(2) {
+  border-color: var(--ink-accent);
+  background: var(--ink-accent);
+}
+.flightplan-labels small {
+  font-size: 13px;
+  font-weight: 400;
+}
+.flightplan-caption {
+  border-top-color: var(--ink-rule);
+}
+.flightplan-caption b {
+  font: 600 20px/1.4 var(--font-sans);
+  letter-spacing: -0.01em;
+}
+.atlas-login-form,
+.dark .atlas-login-form {
+  background: var(--ui-bg);
+}
+.atlas-login-form h1 {
+  letter-spacing: -0.03em;
+}
+.atlas-login-form .btn-primary {
+  min-height: 44px;
+  background: var(--color-brand-600);
+  color: #fff;
+}
+.atlas-login-form .btn-primary:hover {
+  background: var(--color-brand-700);
+}
+.dark .atlas-login-form .btn-primary {
+  background: var(--color-brand-300);
+  color: #111310;
+}
+.login-footer {
+  letter-spacing: 0.08em;
+}
+.first-login-note,
+.registration-notice,
+.access-error {
+  border-radius: var(--ui-radius-sm);
+  border-color: var(--ui-rule-strong);
+  background: var(--ui-surface-2);
+}
+.first-login-note p:last-child,
+.registration-return,
+.registration-login-link,
+.access-provider-login > p,
+.registration-reason label {
+  font-size: 13px;
+}
+.registration-description {
+  opacity: 1;
+  color: var(--ui-muted);
+}
+.access-provider-login,
+.registration-providers {
+  border-top-color: var(--ui-rule);
+}
+
+/* ---- connections & access ---- */
+.access-heading h1 {
+  font-size: 28px;
+  letter-spacing: -0.02em;
+}
+.access-rubric {
+  color: var(--ui-accent);
+}
+.access-section h2 {
+  font-size: 20px;
+  letter-spacing: -0.01em;
+}
+.access-section > header > p:last-child {
+  font-size: 14px;
+  color: var(--ui-muted);
+}
+.access-provider,
+.access-form,
+.access-secret,
+.access-consent {
+  border: 1px solid var(--ui-rule);
+  border-radius: var(--ui-radius);
+  background: var(--ui-surface);
+  box-shadow: var(--ui-shadow);
+}
+.access-provider {
+  padding: 20px;
+}
+.access-audit > div {
+  border: 1px solid var(--ui-rule);
+  border-radius: var(--ui-radius);
+  background: var(--ui-surface);
+  box-shadow: var(--ui-shadow);
+}
+.access-meta,
+.registration-meta {
+  font-size: 13px;
+}
+.access-table-scroll th {
+  font-size: 12px;
+  color: var(--ui-muted);
+}
+
+@media (max-width: 1200px) {
+  .atlas-masthead,
+  .atlas-navigation {
+    padding-left: 24px;
+    padding-right: 24px;
+  }
+  .atlas-navigation .atlas-nav-link {
+    padding: 4px 8px;
+  }
+  .atlas-navigation select {
+    width: 152px;
+    margin-right: 8px;
+  }
+}
+@media (max-width: 1023px) {
+  .atlas-masthead {
+    min-height: 56px;
+    padding: 8px 16px;
+  }
+}
+@media (max-width: 767px) {
+  .page-body > div:first-child h1 {
+    font-size: 24px;
+  }
+  .atlas-metrics {
+    gap: 12px;
+  }
+  .atlas-metrics .atlas-stat,
+  .atlas-metrics .atlas-stat:first-child {
+    padding: 16px;
+  }
+  .atlas-stat > p:first-of-type {
+    font-size: 26px;
+  }
+  .observatory-heading {
+    padding: 20px 16px;
+  }
+  .observatory-heading h2 {
+    font-size: 22px;
+  }
+  .visitor-selector {
+    padding: 8px;
+    gap: 4px;
+    border-right: 0;
+    border-bottom: 1px solid var(--ink-rule);
+  }
+  .visitor-selector > button {
+    padding: 12px;
+    border: 0;
+  }
+  .journey-lanes {
+    width: 76px;
+    padding: 32px 8px 0 12px;
+  }
+  .observatory-section-title {
+    margin-top: 32px;
+  }
+  .observatory-section-title h2 {
+    margin-top: 4px;
+  }
+  .engagement-heading,
+  .dark .engagement-heading {
+    padding: 20px 16px;
+  }
+  .installation-flow {
+    border-left-color: var(--ink-rule);
+  }
+  .signal-hero h2 {
+    font-size: 28px;
+  }
+  .signal-hero-index {
+    border-color: var(--ink-rule);
+  }
+  .td,
+  .th {
+    padding: 12px;
+  }
+}
+
+/* Icons keep their declared size when a chip or button gets tight. */
+.signal-chip svg,
+.btn svg,
+.btn-primary svg,
+.btn-ghost svg {
+  flex-shrink: 0;
+}

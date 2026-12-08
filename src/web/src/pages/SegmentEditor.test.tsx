@@ -26,10 +26,15 @@ test("改條件會重算人數，存檔只送填完的條件", async () => {
   });
   renderApp("/s/7/segments/new");
 
-  expect(await screen.findByTestId("preview-count")).toHaveTextContent("12");
+  // 「所有人」又沒有條件：伺服器會回 400，所以不送，只提示要先加條件
+  expect(await screen.findByText(/至少加一個條件/)).toBeInTheDocument();
+  expect(calls.some((c) => c.path === "/sites/7/segments/preview")).toBe(false);
 
   await userEvent.type(screen.getByLabelText("名稱"), "看過定價的會員");
   await userEvent.click(screen.getByRole("radio", { name: "會員" }));
+  await waitFor(() =>
+    expect(screen.getByTestId("preview-count")).toHaveTextContent("12"),
+  );
   const [must, , mustNot] = screen.getAllByRole("button", { name: /加條件/ });
   await userEvent.click(must);
   // 有標籤的時候，新條件預設是第一個標籤

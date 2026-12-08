@@ -20,3 +20,9 @@ desktop.ini
 
 # Local Python verification cache
 __pycache__/
+
+# Claude Code: .claude/CLAUDE.md and .claude/context/ are shared project context;
+# personal settings, worktrees and other local state stay out of git.
+.claude/settings.local.json
+.claude/worktrees/
+.claude/*.local.*

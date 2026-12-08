@@ -1,0 +1,5 @@
+# Applies to every Cargo package in this repository (src/api and crates/access-kit),
+# because Cargo reads configuration from the working directory upwards.
+# Incremental caches filled the development machine's disk, so they stay off.
+[build]
+incremental = false

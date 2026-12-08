@@ -227,9 +227,9 @@ export function People() {
                 <thead>
                   <tr className="border-b border-zinc-100 dark:border-zinc-800">
                     <th className="th pl-4">誰</th>
-                    <th className="th">標籤</th>
-                    <th className="th text-right">瀏覽頁數</th>
-                    <th className="th">第一次來</th>
+                    <th className="th hidden sm:table-cell">標籤</th>
+                    <th className="th hidden text-right sm:table-cell">瀏覽頁數</th>
+                    <th className="th hidden sm:table-cell">第一次來</th>
                     <th className="th pr-4">最後一次來</th>
                   </tr>
                 </thead>
@@ -241,15 +241,21 @@ export function People() {
                     >
                       <td className="td max-w-72 pl-4">
                         <PersonLink siteId={site.id} person={p} />
+                        {/* 手機版把標籤收在名字下面，表格才不用左右捲 */}
+                        {p.labels.length > 0 && (
+                          <div className="mt-2 pl-10 sm:hidden">
+                            <LabelChips labels={p.labels} max={2} />
+                          </div>
+                        )}
                       </td>
-                      <td className="td">
+                      <td className="td hidden sm:table-cell">
                         <LabelChips labels={p.labels} />
                       </td>
-                      <td className="td text-right tabular-nums">
+                      <td className="td hidden text-right tabular-nums sm:table-cell">
                         {num(p.pageviews)}
                       </td>
                       <td
-                        className="td whitespace-nowrap text-zinc-600 dark:text-zinc-300"
+                        className="td hidden whitespace-nowrap text-zinc-600 sm:table-cell dark:text-zinc-300"
                         title={dateTime(p.first_seen)}
                       >
                         {timeAgo(p.first_seen)}

@@ -89,7 +89,7 @@ function Brand() {
         <span className="block text-sm font-semibold tracking-tight">
           Lite CDP
         </span>
-        <span className="block text-[11px] text-zinc-500 dark:text-zinc-400">
+        <span className="block text-xs text-zinc-500 dark:text-zinc-400">
           SIGNAL CONSOLE
         </span>
       </span>
@@ -248,7 +248,7 @@ function SidebarFooter({ theme, onThemeChange }: ThemeControls) {
             <span className="block truncate text-sm font-semibold">
               {user.display_name}
             </span>
-            <span className="block text-[11px] text-zinc-500 dark:text-zinc-400">
+            <span className="block text-xs text-zinc-500 dark:text-zinc-400">
               {ROLE_LABEL[user.role]}
               {meta ? `・v${meta.version}` : ""}
             </span>

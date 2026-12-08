@@ -15,7 +15,7 @@
 
 ### `GET /t.js`
 
-追蹤程式碼。用法見 [README](../README.md#追蹤程式碼)。
+追蹤程式碼。用法見 [README](../README.zh_tw.md#追蹤程式碼)（[English](../README.md#tracking-snippet)）。
 
 ### `GET /tracker-config/{key}`
 

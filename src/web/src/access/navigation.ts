@@ -23,3 +23,9 @@ export function providerErrorMessage(search: string): string | null {
   const code = new URLSearchParams(search).get("access_error");
   return code && Object.hasOwn(providerErrors, code) ? providerErrors[code] : null;
 }
+
+/** The shared access core reports unconfigured providers in English; show the zh-TW wording instead. */
+export function providerDisabledText(reason: string | null | undefined): string {
+  if (!reason || /not configured/i.test(reason)) return "部署端尚未設定此登入供應商";
+  return reason;
+}
