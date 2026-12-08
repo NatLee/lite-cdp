@@ -50,7 +50,7 @@ async def main(args):
   def do_GET(self):
    self.send_response(200);self.send_header('content-type','text/html');self.end_headers();self.wfile.write(b'<title>Local demo callback</title><p>Local test client callback received.</p>')
   def log_message(self,*_args):pass
- callback_server=ThreadingHTTPServer(('127.0.0.1',0),Callback);threading.Thread(target=callback_server.serve_forever,daemon=True).start()
+ callback_server=ThreadingHTTPServer(('127.0.0.1',int(os.environ.get('ACCESS_CAPTURE_CALLBACK_PORT') or 0)),Callback);threading.Thread(target=callback_server.serve_forever,daemon=True).start()
  video_dir=tempfile.TemporaryDirectory(prefix='inbox-cdp-access-video-')
  errors=[];requests=[];checks=[];mock_checks=[]
  async with async_playwright() as pw:

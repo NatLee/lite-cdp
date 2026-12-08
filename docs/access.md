@@ -28,13 +28,13 @@ OAuth 公開 client 由管理員在原生頁面登記精確 redirect URI，使�
 
 ## 本機流程證據
 
-[登入與未綁定說明](images/access-01-login.png) · [正式映像未設定供應商](images/access-login-unconfigured.png) · [綁定入口與憑證登記](images/access-02-credentials.png) · [原生同意授權](images/access-consent.png) · [真實用量與撤銷](images/access-03-usage.png) · [實際操作錄影](images/access-workflow.webm)。[390px 淺色](images/access-mobile-light.png)／[深色](images/access-mobile-dark.png)。機器核對結果見 [access-qa.json](access-qa.json)。 靜態截圖於 2026-12-07 介面調整後，以隔離 demo 重拍（未啟用 mock 供應商，因此畫面為尚未綁定的狀態）；錄影與 access-qa.json 仍是調整前完整 mock 流程的紀錄。
+[登入與未綁定說明](images/access-01-login.png) · [正式映像未設定供應商](images/access-login-unconfigured.png) · [已綁定與憑證登記](images/access-02-credentials.png) · [原生同意授權](images/access-consent.png) · [真實用量與撤銷](images/access-03-usage.png) · [實際操作錄影](images/access-workflow.webm)。[390px 淺色](images/access-mobile-light.png)／[深色](images/access-mobile-dark.png)。機器核對結果見 [access-qa.json](access-qa.json)。 以上截圖、錄影與 access-qa.json 於 2026-12-08 介面調整後，以 loopback mock 供應商重跑完整流程更新；「正式映像未設定供應商」則是未設定任何供應商憑證時的登入頁。
 
-`docs/capture-access.py --url http://127.0.0.1:PORT --mock-providers` 只允許隔離 loopback fixture；密碼從 `ACCESS_SCREENSHOT_PASSWORD` 讀取，官方 SDK probe 位置從 `ACCESS_CAPTURE_PROBE` 讀取，不印出祕密。mock 建置需 `--features access-kit/test-support` 與 `ACCESS_TEST_MOCK_PROVIDER_URL`，正式 Docker 不開此 feature。固定 mock 可簽署 Google JWT，僅證明本機流程；未宣稱使用正式 GitHub／Google credentials 上線驗證。
+`docs/capture-access.py --url http://127.0.0.1:PORT --mock-providers` 只允許隔離 loopback fixture；密碼從 `ACCESS_SCREENSHOT_PASSWORD` 讀取，官方 SDK probe 位置從 `ACCESS_CAPTURE_PROBE` 讀取（以 `cargo build --example access_probe` 由 `src/api/examples/access_probe.rs` 建置），OAuth 回呼 fixture 的埠可用 `ACCESS_CAPTURE_CALLBACK_PORT` 固定（預設隨機），不印出祕密。mock 建置需 `--features access-kit/test-support` 與 `ACCESS_TEST_MOCK_PROVIDER_URL`，正式 Docker 不開此 feature。固定 mock 可簽署 Google JWT，僅證明本機流程；未宣稱使用正式 GitHub／Google credentials 上線驗證。
 
 ## 快照
 
-不可變核心：`crates/access-kit`；來源 SHA256 `950710417855acd38c245c50c1facb6e456b45df9c6be2c6fb804f1f7a47082a`，schema SHA256 `5a6dfc0ee83c70fce2cb884cbd1541f5ab8e49487cea76ae009a86f10fc26157`。`src/api/migrations/0002_access.sql` 加 `0003_access_client_registration.sql` 與核心 schema byte-identical。以 `python crates/access-kit/scripts/snapshot.py --check` 核對。
+不可變核心：`crates/access-kit`；來源 SHA256 `90c4dc43d5aaf84cc397bbb2415194dea5e4356a5b1b58800794f5628717a008`，schema SHA256 `2136a40464eb605f53101d589b5a22dbb07fac3a66e0105072e0081407a358f3`。`src/api/migrations/0002_access.sql`、`0003_access_client_registration.sql` 與核心 0001／0002 byte-identical；`0004_registration.sql` 以核心 `0003_registration.sql` 原文開頭，再加本機帳號欄位（`src/api/tests/access.rs` 核對）。以 `python crates/access-kit/scripts/snapshot.py --check` 核對。
 
 ## 使用者註冊與管理員審核
 

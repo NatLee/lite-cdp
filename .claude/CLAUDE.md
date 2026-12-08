@@ -49,7 +49,8 @@ To re-capture the README screenshots, follow README section "Re-capturing the RE
 - `CDP_DEMO_PASSWORD`
 - `PLAYWRIGHT_CHROMIUM_EXECUTABLE` and `PLAYWRIGHT_CHANNEL`
 - `SIGNAL_VERIFY_PORT` and `SIGNAL_VERIFY_FIXTURE_PORT`
-- `ACCESS_SCREENSHOT_PASSWORD`, `ACCESS_CAPTURE_PROBE` and `ACCESS_TEST_MOCK_PROVIDER_URL`
+- `ACCESS_SCREENSHOT_PASSWORD`, `ACCESS_CAPTURE_PROBE`, `ACCESS_CAPTURE_CALLBACK_PORT` and `ACCESS_TEST_MOCK_PROVIDER_URL`
+- `PLAYWRIGHT_BROWSERS_PATH`, only for the ffmpeg shim that video recording needs (see verification.md)
 
 ## Rules for this repo
 
@@ -82,12 +83,11 @@ To re-capture the README screenshots, follow README section "Re-capturing the RE
 
 - The 2026-12 work (the UI polish in `polish.css`, the bilingual README, the refreshed screenshots and this context) shipped on 2026-12-08 in one squash-merged pull request.
 - The Docker Compose / nginx path and `docs/verify-signal-compose.py` were not re-run after the 2026-12 UI changes. Neither was `docs/verify-insights.py`.
-- Real GitHub and Google sign-in has never been exercised against the real providers; only the feature-gated mock provider was used, and that was before 2026-12.
-- Two recordings still show the pre-2026-12 UI: `docs/images/feature-motion.webm` and `access-workflow.webm`. Playwright video needs an ffmpeg build that is not installed here. `docs/access-qa.json` also comes from the earlier mock-provider run.
-- The `access-*.png` and `first-login-*.png` images were re-captured with ad-hoc scripts (`access-*` without mock providers, so they show the "not linked" state). No committed script produces `first-login-*`.
+- Real GitHub and Google sign-in has never been exercised against the real providers; only the feature-gated loopback mock provider has been used (last run 2026-12-08, for the access screenshots and recording).
+- No committed script produces `first-login-*.png` or `access-login-unconfigured.png`; both sets were captured ad hoc on 2026-12-07 (see verification.md). Every other documentation image and both recordings come from the scripts in `docs/` and match the 2026-12 interface (re-checked 2026-12-08).
 - `polish.css` overrides older rules in `index.css` and `signal-console.css` rather than replacing them; they have not been consolidated yet.
 - 2026-12-08: names of the private sibling projects were removed from the current tree: the design specs `docs/superpowers/specs/2026-11-27-themed-motion-design.md` and `2026-11-27-access-design.md` (now labelled 「私有儀表板 A／B／C」, private dashboards A/B/C), `docs/registration-verification.md`, `docs/verify-registration.py` (the admin page now comes from `--admin-path`, default `/settings`), unused fixture fields in `src/web/src/registration/ProfileName.test.tsx`, and the vendored `crates/access-kit` `INTERFACES.md` / `VERIFICATION.md` (`SNAPSHOT.json` regenerated; the four public copies are identical). Older git history still contains the names; it was deliberately not rewritten. Do not add such names back. A case-insensitive name scan also matches one romanised given name in the synthetic name table of `src/api/src/demo.rs`; it is an ordinary personal name and was left as it is.
-- Its 12px card radius departs from the 0/4/8px rule in `docs/superpowers/specs/2026-11-27-themed-motion-design.md` (see [decisions.md](context/decisions.md)).
+- The 12px card radius in `polish.css` departs from the 0/4/8px rule in `docs/superpowers/specs/2026-11-27-themed-motion-design.md` (see [decisions.md](context/decisions.md)).
 - Small UI issues remain at 390px wide:
   - the identity simulator's SVG label is small;
   - the return-grid row titles wrap.

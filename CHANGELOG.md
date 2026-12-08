@@ -13,6 +13,7 @@ Notable changes to Lite CDP are documented here using [Keep a Changelog](https:/
 - Make the README bilingual: `README.md` is now English and `README.zh_tw.md` carries the Traditional Chinese text, with the same sections, screenshots and commands and a language switch at the top of each.
 - Restructure the README around an illustrated tour of every main screen, and regenerate the screenshots from the current interface; the capture script now also records pages, segment list, connections, settings, dark people and mobile people views.
 - Let `verify-signal-console.py` and `verify-registration.py` use `PLAYWRIGHT_CHROMIUM_EXECUTABLE`, and let the former take fixed ports from `SIGNAL_VERIFY_PORT` / `SIGNAL_VERIFY_FIXTURE_PORT`.
+- Re-record `feature-motion.webm` and `access-workflow.webm` with the current interface, and re-capture the access screenshots with the loopback mock provider, so they show the linked-account flow the access docs describe; `docs/capture-access.py` can pin its OAuth callback port with `ACCESS_CAPTURE_CALLBACK_PORT`.
 - Add project context for Claude Code (`.claude/CLAUDE.md` and `.claude/context/`) and turn off Rust incremental compilation for the whole repository (`.cargo/config.toml`).
 
 ### Fixed
