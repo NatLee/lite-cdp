@@ -39,3 +39,9 @@
 本次本機驗證映像識別：`sha256:3b98ed74d8abebb536eed0476746907ca77887398441e03611f3158bc2b7d7fa`。
 
 獨立驗證另以最終正式映像重跑原始 `docs/smoke-test.sh` 完整領域流程，並以官方 Python MCP SDK 加 REST 跨語言驗證精確2次成功、撤銷後401與重啟後狀態保留；兩專案均通過。兩份 feature-motion／access-workflow WebM 亦完成全片解碼。
+
+## 2026-12-08 介面調整後重拍
+
+- 以 `--features access-kit/test-support` 建置主機與官方 SDK probe（`src/api/examples/access_probe.rs`），另啟動核心的 loopback `mock_provider` 範例，對全新隔離 demo 執行 `docs/capture-access.py --mock-providers`。
+- 7 項 mock 檢查全部通過：未綁定身分不能建立帳號、GitHub／有簽章 Google 綁定原帳號、外部登入沿用同一 user ID 與 host cookie、原生 deny／approve 保留 state、PKCE 與 resource-bound token 呼叫真實領域操作、撤銷後立即拒絕、解除綁定後原密碼仍可登入；四種主題／寬度檢視無溢出與樣式問題，無 page error、無通知。
+- 依這次執行更新上列截圖、[錄影](images/access-workflow.webm)（Playwright 內建錄影，VP9）與 [access-qa.json](access-qa.json)；其核心雜湊對應目前的 `crates/access-kit/SNAPSHOT.json`。上方 2026-11-27 段落中的雜湊與映像識別保留為當時紀錄。
