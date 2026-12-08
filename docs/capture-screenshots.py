@@ -67,12 +67,17 @@ async def main():
         for route, name in routes:
             await shot(route, f"screenshot-{name}-light.png", full=name == "overview")
         await shot(base + "/overview", "screenshot-journey-light.png", selector=".journey-observatory")
+        # Supporting screens used by the README tour; they are captured but not part of the mobile route sweep.
+        for route, name in [(base + "/pages", "pages"), (base + "/segments", "segments"), ("/connections", "connections"), ("/settings", "settings")]:
+            await shot(route, f"screenshot-{name}-light.png")
         await page.get_by_role("radio", name="深色", exact=True).click()
         await shot(base + "/overview", "screenshot-overview-dark.png", full=True)
         await shot(base + "/overview", "screenshot-journey-dark.png", selector=".journey-observatory")
+        await shot(base + "/people", "screenshot-people-dark.png")
         await page.get_by_role("radio", name="淺色", exact=True).click()
         await page.set_viewport_size({"width": 390, "height": 844})
         await shot(base + "/overview", "screenshot-mobile.png", full=True)
+        await shot(base + "/people", "screenshot-people-mobile.png")
         await page.get_by_role("button", name="開啟選單").click()
         await expect(page.get_by_role("button", name="關閉選單")).to_be_visible()
         await page.get_by_role("button", name="關閉選單").click()

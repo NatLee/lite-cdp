@@ -106,7 +106,7 @@ function ConditionRow({
   );
 }
 
-function Preview({ siteId, preview, error }: { siteId: number; preview?: SegmentPreview; error: string | null }) {
+function Preview({ siteId, preview, error, idle }: { siteId: number; preview?: SegmentPreview | null; error: string | null; idle: boolean }) {
   return (
     <section className="card lg:sticky lg:top-6">
       <CardHeader title="現在符合的人" hint="改條件會馬上重算" />
@@ -115,12 +115,17 @@ function Preview({ siteId, preview, error }: { siteId: number; preview?: Segment
           <ErrorBanner message={error} />
         </div>
       )}
-      {!preview && !error && (
+      {idle && !error && (
+        <p className="px-4 py-8 text-center text-sm text-zinc-500 sm:px-5 dark:text-zinc-400">
+          對象是「所有人」時，至少加一個條件才會開始計算。
+        </p>
+      )}
+      {!idle && !preview && !error && (
         <div className="px-4 sm:px-5">
           <Loading />
         </div>
       )}
-      {preview && (
+      {!idle && preview && (
         <>
           <div className="px-4 py-4 sm:px-5">
             <p className="flex items-baseline gap-2" aria-live="polite">
@@ -190,10 +195,17 @@ export function SegmentEditor() {
 
   // 停一下才重算，免得每打一個字就問一次
   const draft = useDebounced(JSON.stringify({ kind, rules: clean(rules) }), 300);
-  const preview = useAsync(() => {
+  // 伺服器不接受「所有人、沒有任何條件」；這種草稿不送，也等存好的分群載入後才算
+  const loaded = segmentId === null || Boolean(existing.data);
+  const idle = (() => {
+    const { kind, rules } = JSON.parse(draft) as { kind: PersonKind; rules: SegmentRules };
+    return kind === "all" && rules.must.length + rules.should.length + rules.must_not.length === 0;
+  })();
+  const preview = useAsync<SegmentPreview | null>(() => {
+    if (!loaded || idle) return Promise.resolve(null);
     const { kind, rules } = JSON.parse(draft) as { kind: PersonKind; rules: SegmentRules };
     return api.previewSegment(site.id, kind, rules);
-  }, [site.id, draft]);
+  }, [site.id, draft, loaded, idle]);
 
   const change = (group: RuleGroup, next: Condition[]) => setRules((current) => ({ ...current, [group]: next }));
 
@@ -354,7 +366,7 @@ export function SegmentEditor() {
             </div>
           </div>
           <div className="lg:col-span-2">
-            <Preview siteId={site.id} preview={preview.data} error={preview.error} />
+            <Preview siteId={site.id} preview={preview.data} error={preview.error} idle={loaded && idle} />
           </div>
         </div>
       )}

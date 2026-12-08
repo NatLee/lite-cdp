@@ -140,7 +140,7 @@ function EventRow({ event }: { event: TimelineEvent }) {
             {props.map(([key, value]) => (
               <span
                 key={key}
-                className="rounded bg-zinc-100 px-2 py-1 font-mono text-[11px] text-zinc-600 dark:bg-zinc-800 dark:text-zinc-300"
+                className="rounded bg-zinc-100 px-2 py-1 font-mono text-xs text-zinc-600 dark:bg-zinc-800 dark:text-zinc-300"
               >
                 {key}:{" "}
                 {typeof value === "object"

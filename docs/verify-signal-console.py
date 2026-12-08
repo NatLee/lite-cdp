@@ -21,7 +21,7 @@ async def main(binary,captures=True):
     with tempfile.TemporaryDirectory(prefix='lite-cdp-signal-') as tmp:
         if not captures:
             OUT=Path(tmp)/'images';OUT.mkdir()
-        port=free_port();url=f'http://127.0.0.1:{port}'
+        port=int(os.environ.get('SIGNAL_VERIFY_PORT') or free_port());url=f'http://127.0.0.1:{port}'
         env={k:v for k,v in os.environ.items() if not k.startswith(('ACCESS_','CDP_'))}
         env.update(CDP_BIND=f'127.0.0.1:{port}',CDP_DATABASE_PATH=f'{tmp}/demo.db',CDP_STATIC_DIR=str(ROOT/'src/web/dist'),CDP_PUBLIC_URL=url,ACCESS_PUBLIC_URL=url,CDP_COOKIE_SECURE='false',CDP_RATE_LIMIT='0',CDP_DEMO_PASSWORD='SignalConsole-Disposable-2026')
         subprocess.run([binary,'demo'],cwd=ROOT,env=env,check=True,capture_output=True)
@@ -33,7 +33,7 @@ async def main(binary,captures=True):
                 token=parse_qs(urlparse(self.path).query).get('test',[''])[0]
                 body=f'''<!doctype html><html><head><title>Signal integration fixture</title><script async src="{url}/t.js" data-key="{fixture_state['key']}" data-test-token="{html.escape(token)}"></script></head><body><h1>Disposable shop</h1><button id="grant" onclick="cdp.consent(true)">Grant consent</button><button id="login" onclick="cdp.identify({{user_id:'member-42',email:'shared@example.com'}});cdp.flush()">Login</button><button id="logout" onclick="cdp.reset()">Logout</button><button id="revoke" onclick="cdp.consent(false)">Revoke</button></body></html>'''.encode()
                 self.send_response(200);self.send_header('Content-Type','text/html; charset=utf-8');self.send_header('Content-Length',str(len(body)));self.end_headers();self.wfile.write(body)
-        fixture=ThreadingHTTPServer(('127.0.0.1',0),Fixture);threading.Thread(target=fixture.serve_forever,daemon=True).start()
+        fixture=ThreadingHTTPServer(('127.0.0.1',int(os.environ.get('SIGNAL_VERIFY_FIXTURE_PORT') or 0)),Fixture);threading.Thread(target=fixture.serve_forever,daemon=True).start()
         fixture_url=f'http://127.0.0.1:{fixture.server_port}'
         try:
             for _ in range(100):
@@ -42,7 +42,7 @@ async def main(binary,captures=True):
                         if r.status==200: break
                 except Exception: await asyncio.sleep(.1)
             async with async_playwright() as p:
-                browser=await p.chromium.launch(channel='chrome')
+                browser=await p.chromium.launch(**({'executable_path':os.environ['PLAYWRIGHT_CHROMIUM_EXECUTABLE']} if os.environ.get('PLAYWRIGHT_CHROMIUM_EXECUTABLE') else {'channel':'chrome'}))
                 context=await browser.new_context(viewport={'width':1440,'height':1050},color_scheme='light',timezone_id='Asia/Taipei',user_agent=UA)
                 page=await context.new_page();errors=[];page.on('pageerror',lambda e:errors.append(str(e)))
                 await page.goto(url,wait_until='networkidle');await page.get_by_label('帳號',exact=True).fill('demo');await page.get_by_label('密碼',exact=True).fill(env['CDP_DEMO_PASSWORD']);await page.get_by_role('button',name='登入',exact=True).click();await expect(page.get_by_role('button',name='登出',exact=True)).to_be_visible()

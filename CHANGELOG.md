@@ -4,6 +4,23 @@ Notable changes to Lite CDP are documented here using [Keep a Changelog](https:/
 
 ## [Unreleased]
 
+### Changed
+
+- Remove the names of private sibling projects from the current design specs, verification notes and the vendored `crates/access-kit` documentation (snapshot hashes regenerated); `docs/verify-registration.py` now takes the admin page from `--admin-path` (default `/settings`), and a registration test drops fixture fields it never used. Older git history is unchanged.
+- Refine the Signal Console interface with a shared set of surface, border, radius and type tokens (`src/web/src/polish.css`): calmer cards and tables, one clear primary action per screen, pill navigation and matching light and dark themes.
+- Raise the smallest interface text to 12px and use regular sans-serif labels instead of wide-tracked monospace eyebrows for better Chinese readability.
+- Show labels under each name in the people list on narrow screens instead of scrolling the table sideways.
+- Make the README bilingual: `README.md` is now English and `README.zh_tw.md` carries the Traditional Chinese text, with the same sections, screenshots and commands and a language switch at the top of each.
+- Restructure the README around an illustrated tour of every main screen, and regenerate the screenshots from the current interface; the capture script now also records pages, segment list, connections, settings, dark people and mobile people views.
+- Let `verify-signal-console.py` and `verify-registration.py` use `PLAYWRIGHT_CHROMIUM_EXECUTABLE`, and let the former take fixed ports from `SIGNAL_VERIFY_PORT` / `SIGNAL_VERIFY_FIXTURE_PORT`.
+- Add project context for Claude Code (`.claude/CLAUDE.md` and `.claude/context/`) and turn off Rust incremental compilation for the whole repository (`.cargo/config.toml`).
+
+### Fixed
+
+- Stop the segment editor from requesting a preview that the API rejects when the audience is "everyone" and no condition has been added; it now explains that a condition is needed.
+- Translate the "provider credentials are not configured" notice on the login and connections screens.
+- Keep chip and button icons at their declared size on narrow screens.
+
 ## [1.0.0] - 2026-11-29
 
 First tagged baseline, collecting the previously untagged customer workspace and Signal Console.

@@ -20,3 +20,4 @@ createRoot(document.getElementById("root")!).render(
 );
 
 import "./signal-console.css";
+import "./polish.css";
