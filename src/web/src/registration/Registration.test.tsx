@@ -42,6 +42,25 @@ test("confirmation mismatch prevents signup and approval result stays outside wo
   expect(screen.queryByRole("button", { name: "登出" })).not.toBeInTheDocument();
   expect(calls.find(call => call.path === "/auth/register")?.body).toEqual({ username: "new.reader", password: "long enough password" });
 });
+test("registration uses the shared 8 to 200 character password rule", async () => {
+  const calls = fakeApi({ ...base,
+    "GET /auth/registration-policy": () => ({ mode: "approval", password_enabled: true, providers: [], setup_required: false }),
+    "POST /auth/register": () => ({ status: "pending", user_id: 3 }),
+  });
+  show();
+  await userEvent.type(await screen.findByLabelText("帳號"), "short.reader");
+  expect(screen.getByText("8 到 200 個字元。")).toBeInTheDocument();
+  await userEvent.type(screen.getByLabelText("密碼"), "seven77");
+  await userEvent.type(screen.getByLabelText("確認密碼"), "seven77");
+  await userEvent.click(screen.getByRole("button", { name: "建立帳號" }));
+  expect(await screen.findByRole("alert")).toHaveTextContent("密碼需為 8 到 200 個字元");
+  expect(calls.filter(call => call.path === "/auth/register")).toHaveLength(0);
+  await userEvent.type(screen.getByLabelText("密碼"), "8");
+  await userEvent.type(screen.getByLabelText("確認密碼"), "8");
+  await userEvent.click(screen.getByRole("button", { name: "建立帳號" }));
+  expect(await screen.findByRole("heading", { name: "申請已送出，等待審核" })).toBeInTheDocument();
+  expect(calls.find(call => call.path === "/auth/register")?.body).toEqual({ username: "short.reader", password: "seven778" });
+});
 test("provider callback pending notice survives anonymous route canonicalization", async () => {
   fakeApi(base);
   show("/login?registration=pending");

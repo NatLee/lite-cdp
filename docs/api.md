@@ -129,7 +129,7 @@ curl -i https://cdp.example.com/collect -d '{
 | `POST` | `/api/users` | ✓ | `{username, password, role?, display_name?}`，`role` 是 `admin` 或 `member`（預設）|
 | `PATCH` | `/api/users/<id>` | ✓ | `{display_name?, role?, disabled?, password?}`；不能改自己的角色或停用自己 |
 
-密碼至少 8 個字元，用 Argon2 雜湊。
+密碼為 8–200 個字元（以字元計，不是位元組），用 Argon2 雜湊。首次設定、改密碼、管理員建立或重設帳號，以及 `/register` 自助註冊都用同一規則。
 
 ### 網站
 

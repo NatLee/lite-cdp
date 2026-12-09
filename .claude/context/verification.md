@@ -7,10 +7,11 @@ How this repo is checked: the suites and their last counts, the audits, the smok
 | Check | Command | Last result |
 |---|---|---|
 | Rust format | `cd src/api && cargo fmt --check` | pass |
-| Rust lint | `cd src/api && cargo clippy --all-targets -- -D warnings` | pass (2026-12-07; the backend has not changed since) |
-| Rust tests | `cd src/api && cargo test` | 70 passed, 0 failed (unit and integration binaries) |
+| Rust lint | `cd src/api && cargo clippy --all-targets --locked -- -D warnings` | pass |
+| Rust tests | `cd src/api && cargo test --locked` | 71 passed, 0 failed (unit and integration binaries) |
+| access-kit tests | `cargo test --all-features` on a byte-identical scratch copy of `crates/access-kit` (the crate has no `Cargo.lock`, so `--locked` cannot run in place; a copy keeps the vendored folder free of a lockfile and `target/`) | 33 passed, 0 failed |
 | Tracker | `node --test src/api/tests/tracker.test.mjs` | 20 passed |
-| Frontend tests | `cd src/web && pnpm test` | 14 files, 64 tests passed |
+| Frontend tests | `cd src/web && pnpm test` | 14 files, 65 tests passed |
 | Type check and build | `cd src/web && pnpm build` (`tsc -b && vite build`) | pass |
 | Style audit | `python3 docs/frontend_style_audit.py` | PASS, 38 source files |
 | Smoke test | `bash docs/smoke-test.sh http://127.0.0.1:<port>` on a new, empty instance | `smoke test ok` (2026-12-07) |
@@ -69,7 +70,7 @@ The README's "Re-capturing the README screenshots" section gives the commands. T
   - Ports are random unless `SIGNAL_VERIFY_PORT` and `SIGNAL_VERIFY_FIXTURE_PORT` are set.
   - It writes `signal-*`, `cover-preview.png`, several `screenshot-*` files and `docs/signal-console-browser.json`. Use `--no-captures` to verify without rewriting images.
 - **`docs/verify-registration.py`.**
-  - It starts its own blank instance (`--port`, `--binary`, `--output-dir`) and writes eight `registration-*.png`.
+  - It starts its own blank instance (`--port`, `--binary`, `--output-dir`) and writes eight `registration-*.png`. Since 2026-12-09 it checks the 8–200 password rule: 5 and 201 characters are refused without a request, and a 200-character password works end to end (check `password200`).
   - Unlike the signal script, **it passes your environment through**: an exported `CDP_DATABASE_PATH` (or `CDP_BIND`, `CDP_PUBLIC_URL`, `ACCESS_PUBLIC_URL`) makes it reuse that database, and then it fails at "建立管理員". Run it with those variables unset.
 - **`docs/capture-workflow.py`.**
   - It needs a running demo (same variables as `capture-screenshots.py`).
@@ -98,7 +99,7 @@ The README's "Re-capturing the README screenshots" section gives the commands. T
   5. `capture-access.py --mock-providers`;
   6. the ad hoc first-login and unconfigured-login shots.
 
-  `cover.svg` is hand-made brand artwork, and `cover-preview.png` is its render; neither changed.
+  `cover.svg` / `cover-dark.svg` are hand-made SVGs (light and dark, redrawn on 2026-12-09). `cover-preview.png` is the light one rendered at 1440 × 720 the same way `verify-signal-console.py` does: `set_content` of the SVG, `svg{display:block;width:1440px;height:720px}`, screenshot. `docs/frontend_style_audit.py` only scans `src/web/src`, so it does not cover the covers.
 - **`docs/smoke-test.sh`.** It needs a fresh, empty instance, plus `curl` and `openssl`. It creates its own random admin password and exercises setup, sites, collection, identity, labels, segments and export.
 - **Headless walk.** An uncommitted ad-hoc walk visits every route in light and dark at 1440 and 390 px. On 2026-12-07 and 2026-12-09 it found no console errors, no responses of 400 or above, no text under 12px and no overflow.
 

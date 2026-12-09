@@ -98,7 +98,9 @@ def run(repo, browser, args):
   submitted=[]
   q.on('request',lambda request:submitted.append(request.url) if request.method=='POST' and request.url.endswith('/api/auth/register') else None)
   fill_signup(q,'qa.reader',password='short',confirmation='short')
-  expect(q.get_by_role('alert')).to_contain_text('12 到 256')
+  expect(q.get_by_role('alert')).to_contain_text('8 到 200')
+  fill_signup(q,'qa.reader',password='p'*201,confirmation='p'*201)
+  expect(q.get_by_role('alert')).to_contain_text('8 到 200')
   fill_signup(q,'qa.reader',confirmation='Different password 2026')
   expect(q.get_by_role('alert')).to_contain_text('兩次輸入的密碼不一致')
   assert submitted==[]
@@ -138,7 +140,7 @@ def run(repo, browser, args):
   expect(p.get_by_text('註冊方式已更新。',exact=True)).to_be_visible()
   r.goto(base+'/register?next=https%3A%2F%2Fevil.example%2F',wait_until='networkidle')
   boundary_username='reader.'+'r'*57
-  boundary_password='p'*256
+  boundary_password='p'*200
   r.get_by_label('顯示名稱（選填）',exact=True).fill('A'*100)
   fill_signup(r,boundary_username,password=boundary_password,confirmation=boundary_password)
   expect(r.get_by_role('button',name='登出',exact=True)).to_be_visible()
@@ -158,7 +160,7 @@ def run(repo, browser, args):
   p.get_by_label('申請狀態',exact=True).select_option('rejected')
   expect(p.get_by_text('拒絕原因：QA: team membership could not be verified',exact=True)).to_be_visible()
   assert not errors,errors
-  result={'repo':repo,'browser':browser.version,'checks':['first-admin','closed','approval','password-limits','confirmation-no-request','pending-no-cookie','pending-no-access','approve','safe-continuation','approved-login','reject-reason','rejected-login-denied','open','unsafe-continuation-dropped','audit','eight-screens','no-overflow','no-pageerrors','username64','password256','display100-profile-edit','boundary-logout-login']}
+  result={'repo':repo,'browser':browser.version,'checks':['first-admin','closed','approval','password-limits','confirmation-no-request','pending-no-cookie','pending-no-access','approve','safe-continuation','approved-login','reject-reason','rejected-login-denied','open','unsafe-continuation-dropped','audit','eight-screens','no-overflow','no-pageerrors','username64','password200','display100-profile-edit','boundary-logout-login']}
   print(json.dumps(result),flush=True)
  finally:
   for context in contexts:context.close()

@@ -22,7 +22,7 @@ python3 -m venv .venv-browser
 .venv-browser/bin/python docs/verify-registration.py
 ```
 
-The default binary is under `src/api/target/debug/`. If using `CARGO_TARGET_DIR` or another build directory, pass `--binary /absolute/path/to/the/binary`. The harness chooses a free local port, creates a fresh temporary database, exercises the full lifecycle and 64/256/100 boundaries, captures eight screenshots, prints its check results, and stops/deletes everything it created. `--output-dir /path/to/images` selects another screenshot directory. It never connects to an existing server. These checks require only local password registration; no provider credentials are required.
+The default binary is under `src/api/target/debug/`. If using `CARGO_TARGET_DIR` or another build directory, pass `--binary /absolute/path/to/the/binary`. The harness chooses a free local port, creates a fresh temporary database, exercises the full lifecycle and 64/200/100 boundaries (since 2026-12-09; it used 64/256/100 before the password rule changed), captures eight screenshots, prints its check results, and stops/deletes everything it created. `--output-dir /path/to/images` selects another screenshot directory. It never connects to an existing server. These checks require only local password registration; no provider credentials are required.
 
 ## Real Chrome behavior
 
@@ -35,7 +35,7 @@ The UI was exercised with real HTTP requests and SQLite persistence:
 5. The administrator reviewed and approved the application in the UI; password login then succeeded. The queued safe continuation reached the local `/oauth/authorize` endpoint. This check used a synthetic client and did not claim a completed OAuth grant.
 6. A second application could not be rejected without a reason. After entering a reason and rejecting, login was denied and auth state remained anonymous. The rejected filter displayed the stored reason.
 7. Open mode created an active session. An external continuation URL was discarded, and the browser remained on this origin. Registration and policy events appeared with UTC timestamps and actors.
-8. A separate final-binary boundary check created an account with a **64-character username, 256-character password, and 100-character display name**, edited that profile name to another 100-character value, logged out, and logged back in successfully.
+8. A separate final-binary boundary check created an account with a **64-character username, 256-character password, and 100-character display name** (2026-12-09 note: passwords are now 8–200 characters on every path, so the harness uses a 200-character password and a 256-character one is rejected), edited that profile name to another 100-character value, logged out, and logged back in successfully.
 9. Desktop and mobile registration inputs remained at least 220px wide; policy selectors remained at least 150px wide. All captured viewports had no document horizontal overflow, and the completed browser flows had no JavaScript page errors.
 
 The screenshots contain blank password fields. All credentials were temporary and are absent from screenshots and this document.

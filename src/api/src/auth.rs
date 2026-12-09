@@ -115,13 +115,12 @@ pub async fn verify_password(password: String, hash: String) -> bool {
     .unwrap_or(false)
 }
 
+/// Every account path uses this rule: first-run setup, password changes and
+/// administrator-created or reset accounts. Self-registration (access-kit)
+/// enforces the same 8–200 characters, counted as characters, not bytes.
 pub fn validate_password(password: &str) -> AppResult<()> {
-    let len = password.chars().count();
-    if len < 8 {
-        return Err(AppError::bad("密碼至少要 8 個字元"));
-    }
-    if len > 200 {
-        return Err(AppError::bad("密碼太長"));
+    if !(8..=200).contains(&password.chars().count()) {
+        return Err(AppError::bad("密碼需為 8 到 200 個字元"));
     }
     Ok(())
 }
@@ -459,6 +458,8 @@ mod tests {
         assert!(validate_username("有中文").is_err());
         assert!(validate_password("1234567").is_err());
         assert!(validate_password("12345678").is_ok());
+        assert!(validate_password(&"密".repeat(200)).is_ok());
+        assert!(validate_password(&"p".repeat(201)).is_err());
     }
 
     #[test]

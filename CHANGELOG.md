@@ -6,6 +6,8 @@ Notable changes to Lite CDP are documented here using [Keep a Changelog](https:/
 
 ### Changed
 
+- Redraw the README cover light end to end in the light Signal Console style, add a dark counterpart (`docs/images/cover-dark.svg`), and let both READMEs pick one with `<picture>` and `prefers-color-scheme`.
+- Use one password rule everywhere: 8 to 200 characters (counted as characters, not bytes) for first-run setup, password changes, administrator-created accounts and self-registration, which previously required 12 to 256. The vendored `crates/access-kit` registration check and its boundary tests were updated with the shared patch (snapshot regenerated), and the web app reads the rule and its hint from `src/web/src/lib/passwordRules.ts`.
 - Make the light theme light end to end: a white header and navigation with a quiet olive active state, a white journey chart with a deep-olive route and lime selection, soft olive tints for the install hero and the sign-in story, and light code samples. The formerly always-dark colours are now theme-aware tokens in `src/web/src/polish.css`, and dark mode keeps its graphite look.
 - Show the label and page lists as stacked rows on narrow screens instead of squeezed table columns.
 - Re-capture every documentation screenshot and both recordings with the light-end-to-end theme.

@@ -477,7 +477,8 @@ async fn maximum_registration_credentials_can_log_out_and_log_back_in() {
         StatusCode::OK
     );
     let username = "A".repeat(64);
-    let password = "p".repeat(256);
+    // Passwords are 8–200 characters on every path (owner decision 2026-12-09).
+    let password = "p".repeat(200);
     let display_name = "D".repeat(100);
     let (s, v, h) = req(
         &router,
@@ -526,4 +527,40 @@ async fn maximum_registration_credentials_can_log_out_and_log_back_in() {
     assert_eq!(s, StatusCode::OK, "{v}");
     assert_eq!(v["username"], username.to_lowercase());
     assert!(h.contains_key("set-cookie"));
+}
+#[tokio::test]
+async fn registration_password_length_matches_host_accounts() {
+    let (_dir, _state, router, admin) = fixture().await;
+    assert_eq!(
+        req(
+            &router,
+            "PATCH",
+            "/api/auth/registration-policy",
+            &admin,
+            json!({"mode":"open"})
+        )
+        .await
+        .0,
+        StatusCode::OK
+    );
+    for (username, password) in [("seven", "p".repeat(7)), ("too.long", "p".repeat(201))] {
+        let (s, v, _) = req(
+            &router,
+            "POST",
+            "/api/auth/register",
+            "",
+            json!({"username":username,"password":password}),
+        )
+        .await;
+        assert_eq!(s, StatusCode::BAD_REQUEST, "{v}");
+    }
+    let (s, v, _) = req(
+        &router,
+        "POST",
+        "/api/auth/register",
+        "",
+        json!({"username":"eight","password":"p".repeat(8)}),
+    )
+    .await;
+    assert_eq!(s, StatusCode::CREATED, "{v}");
 }
