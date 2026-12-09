@@ -31,6 +31,6 @@
 
 ## 圖像與公開檢查
 
-`docs/images/cover.svg` 是可編輯的程式碼原生封面。所有 PNG 都由新介面重新擷取，舊版封面與未使用截圖已移除。`docs/capture-screenshots.py` 讀取 `DEMO_URL`、`DEMO_PASSWORD`；帳密不寫入專案。重拍需要 Python Playwright 與 Chromium，使用內建 demo 產生的虛構資料。
+`docs/images/cover.svg` 是可編輯的程式碼原生封面（2026-12-09 起改為淺色版，另有深色版 `docs/images/cover-dark.svg`，README 以 `<picture>` 依配色設定顯示）。所有 PNG 都由新介面重新擷取，舊版封面與未使用截圖已移除。`docs/capture-screenshots.py` 讀取 `DEMO_URL`、`DEMO_PASSWORD`；帳密不寫入專案。重拍需要 Python Playwright 與 Chromium，使用內建 demo 產生的虛構資料。
 
 檢查目前追蹤檔案與 Git 所有可達歷史 blob（97 個），未找到私鑰、常見雲端／GitHub／Slack token 樣式、追蹤中的 `.env` 或資料庫檔案。範例資料使用保留的 example 網域。這是程式碼、規則掃描與畫面檢查的結果，不代表完整滲透測試。未測試外部 SMTP 或真實第三方 webhook，也未在這輪重新建立 Docker 映像檔。

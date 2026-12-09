@@ -1,7 +1,10 @@
 English | [繁體中文](README.zh_tw.md)
 
 <p align="center">
-  <img src="docs/images/cover.svg" alt="Lite CDP Signal Console: see how data and identity connect" width="100%">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/images/cover-dark.svg">
+    <img src="docs/images/cover.svg" alt="Lite CDP Signal Console: see how data and identity connect" width="100%">
+  </picture>
 </p>
 
 <p align="center">
@@ -270,7 +273,7 @@ Keep `CDP_PUBLIC_URL` and `ACCESS_PUBLIC_URL` on the same origin for the Docker 
 
 `/first-login` only creates the first administrator. Later members reach `/register` from 註冊帳號 (Register) on the sign-in page; new installations have registration closed. Under 設定 → 註冊與審核 (Settings → Registration and review) an administrator chooses closed, approval required, or open. Closing only stops new applications; ones already submitted can still be handled.
 
-Password registration includes a confirmation field. Usernames are 3–64 alphanumerics or `. _ -`, passwords are 12–256 characters, and the display name is optional, up to 100 characters. Once Google/GitHub are configured, the registration page shows only the available providers. Third-party registration creates a regular member and never merges into an existing account by email; the existing third-party sign-in entry still only signs in accounts that are already linked.
+Password registration includes a confirmation field. Usernames are 3–64 alphanumerics or `. _ -`, passwords are 8–200 characters (the same rule as first-run setup, password changes and administrator-created accounts), and the display name is optional, up to 100 characters. Once Google/GitHub are configured, the registration page shows only the available providers. Third-party registration creates a regular member and never merges into an existing account by email; the existing third-party sign-in entry still only signs in accounts that are already linked.
 
 Pending or rejected accounts cannot enter the workspace or use the API/MCP. Administrators review applications by status tab, approving them or rejecting with a reason; the log below keeps the time and operator of each application, review and registration-setting change. Disabling or enabling an existing account does not replace registration review.
 
@@ -320,7 +323,7 @@ All three scripts check for page errors and horizontal overflow, and apply the [
 
 ## Design and verification
 
-[Industry interface design and verification](docs/industry-design.md) covers the purpose-built components and their interaction with real data; [visual insights design and verification](docs/visual-insights.md) covers the distribution definitions and how they were checked; the [original layout record](docs/design.md) covers layout, responsiveness, backend fixes and verification scope. The cover is an editable [SVG](docs/images/cover.svg); application screens are re-captured by the [capture script](docs/capture-screenshots.py) against an isolated demo instance. The shared colour, radius and spacing tokens live in `src/web/src/polish.css`.
+[Industry interface design and verification](docs/industry-design.md) covers the purpose-built components and their interaction with real data; [visual insights design and verification](docs/visual-insights.md) covers the distribution definitions and how they were checked; the [original layout record](docs/design.md) covers layout, responsiveness, backend fixes and verification scope. The cover is an editable SVG in a [light](docs/images/cover.svg) and a [dark](docs/images/cover-dark.svg) version, picked by your colour scheme; application screens are re-captured by the [capture script](docs/capture-screenshots.py) against an isolated demo instance. The shared colour, radius and spacing tokens live in `src/web/src/polish.css`.
 
 ## License
 

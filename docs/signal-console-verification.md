@@ -26,10 +26,12 @@ Tests use disposable SQLite databases, a local fictitious shop, generated test c
 - [Browser result](signal-console-browser.json), [Compose result](signal-console-compose.json).
 - [Real Chrome verifier](verify-signal-console.py): starts a native Rust server, seeds isolated demo data, starts a separate-origin shop, runs identity/retry/receipt/UI scenarios, and writes current screenshots.
 - [Compose verifier](verify-signal-compose.py): consumes built images, starts a fresh project bound to a random loopback port, validates the proxy and collector, then removes only that project's containers/volume.
-- [Editable SVG cover](images/cover.svg), [cover preview](images/cover-preview.png), [identity lab](images/signal-identity-light.png), [dark lab](images/signal-identity-dark.png), [mobile lab](images/signal-identity-mobile.png), [framework teaching](images/signal-install-light.png).
+- [Editable SVG cover](images/cover.svg), [dark cover](images/cover-dark.svg), [cover preview](images/cover-preview.png), [identity lab](images/signal-identity-light.png), [dark lab](images/signal-identity-dark.png), [mobile lab](images/signal-identity-mobile.png), [framework teaching](images/signal-install-light.png).
 - README overview/people/person/labels/segment/install/journey/mobile screenshots were refreshed from the same current build. The `workflow-*` images are no longer featured in the README; they and `feature-motion.webm` were re-captured with the light-end-to-end theme on 2026-12-09 by `docs/capture-workflow.py`. README now features Signal Console captures.
 
 Cover cleanup: removed the obscured line segment that protruded 6 px beyond the member-ID card. The exact SVG was rendered in Chrome and visually checked at 1440 × 720 and a 900 × 450 README size; `cover-preview.png` was refreshed from the full-size render. The two-browser identity schematic and all text remain unchanged. This vector-only correction did not require application tests.
+
+2026-12-09: the owner asked for a light cover as well. `cover.svg` was redrawn light end to end in the light Signal Console style: warm off-white page, white schematic card, deep-olive lines and text, lime only on the identify nodes, the member-ID tag and a small bar. `cover-dark.svg` is its dark counterpart in the dark theme's graphite style, and both READMEs pick one with `<picture>` and `prefers-color-scheme`. The message, schematic and all text are unchanged. Both were rendered in Chrome at 1440 × 720 and at an 880 × 440 README width; `cover-preview.png` is the light cover rendered at 1440 × 720 in the same way as above.
 
 ```sh
 CARGO_BUILD_JOBS=2 CARGO_PROFILE_DEV_DEBUG=0 CARGO_PROFILE_TEST_DEBUG=0 \

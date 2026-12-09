@@ -1,7 +1,10 @@
 [English](README.md) | 繁體中文
 
 <p align="center">
-  <img src="docs/images/cover.svg" alt="Lite CDP Signal Console：清楚看見資料與身分如何連接" width="100%">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/images/cover-dark.svg">
+    <img src="docs/images/cover.svg" alt="Lite CDP Signal Console：清楚看見資料與身分如何連接" width="100%">
+  </picture>
 </p>
 
 <p align="center">
@@ -270,7 +273,7 @@ Docker 對外網址請維持 `CDP_PUBLIC_URL` 與 `ACCESS_PUBLIC_URL` 同源。�
 
 `/first-login` 只用來建立第一位管理員。後續成員可從登入頁的「註冊帳號」進入 `/register`；新安裝預設關閉註冊。管理員可在「設定 → 註冊與審核」選擇關閉、審核後開通，或開放立即註冊。關閉只停止新申請，仍可處理已送出的申請。
 
-密碼註冊包含確認密碼；帳號為 3–64 個英數字或 `. _ -`，密碼為 12–256 個字元，顯示名稱選填、最多 100 個字元。設定 Google／GitHub 後，註冊頁只顯示可用的供應商。第三方註冊會建立一般成員，不會依電子郵件合併既有帳號；原有第三方「登入」入口仍只登入已綁定的帳號。
+密碼註冊包含確認密碼；帳號為 3–64 個英數字或 `. _ -`，密碼為 8–200 個字元（與首次設定、改密碼及管理員建立帳號同一規則），顯示名稱選填、最多 100 個字元。設定 Google／GitHub 後，註冊頁只顯示可用的供應商。第三方註冊會建立一般成員，不會依電子郵件合併既有帳號；原有第三方「登入」入口仍只登入已綁定的帳號。
 
 待審核或已拒絕的帳號無法進入工作區，也無法使用 API／MCP。管理員可依狀態分頁查看申請、核准或填寫原因後拒絕；下方處理紀錄保留申請、審核及註冊設定變更的時間與操作者。既有帳號的停用／啟用不會取代註冊審核。
 
@@ -320,7 +323,7 @@ python docs/verify-registration.py        # registration-*：自行啟動空白�
 
 ## 設計與驗證
 
-[產業介面設計與驗證](docs/industry-design.md) 說明這次的專用元件與真實資料互動；[視覺分析設計與驗證](docs/visual-insights.md) 說明分布定義與驗證；[原版型紀錄](docs/design.md) 說明版型、響應式、後端修正及驗證範圍。封面是可編輯的 [SVG](docs/images/cover.svg)；應用畫面由 [擷取腳本](docs/capture-screenshots.py) 對隔離的 demo 執行個體重拍。介面的共用色彩、圓角與間距設定集中在 `src/web/src/polish.css`。
+[產業介面設計與驗證](docs/industry-design.md) 說明這次的專用元件與真實資料互動；[視覺分析設計與驗證](docs/visual-insights.md) 說明分布定義與驗證；[原版型紀錄](docs/design.md) 說明版型、響應式、後端修正及驗證範圍。封面是可編輯的 SVG，分成[淺色](docs/images/cover.svg)與[深色](docs/images/cover-dark.svg)兩版，依瀏覽器的配色設定顯示；應用畫面由 [擷取腳本](docs/capture-screenshots.py) 對隔離的 demo 執行個體重拍。介面的共用色彩、圓角與間距設定集中在 `src/web/src/polish.css`。
 
 ## 授權
 
