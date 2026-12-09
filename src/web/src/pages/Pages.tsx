@@ -48,7 +48,7 @@ export function Pages() {
             <Empty icon={FileText} title={q ? "沒有符合的頁面" : "這段期間沒有人看過任何頁面"} />
           ) : (
             <div className="overflow-x-auto">
-              <table className="w-full">
+              <table className="stack-table stack-table-pages w-full">
                 <thead>
                   <tr className="border-b border-zinc-100 dark:border-zinc-800">
                     <th className="th pl-4">頁面</th>
@@ -76,9 +76,9 @@ export function Pages() {
                       <td className="td">
                         <LabelChips labels={p.labels} />
                       </td>
-                      <td className="td text-right tabular-nums">{num(p.visitors)}</td>
-                      <td className="td text-right tabular-nums">{num(p.pageviews)}</td>
-                      <td className="td whitespace-nowrap text-zinc-600 dark:text-zinc-300">{timeAgo(p.last_at)}</td>
+                      <td className="td text-right tabular-nums" data-label="訪客">{num(p.visitors)}</td>
+                      <td className="td text-right tabular-nums" data-label="瀏覽">{num(p.pageviews)}</td>
+                      <td className="td whitespace-nowrap text-zinc-600 dark:text-zinc-300" data-label="最近一次">{timeAgo(p.last_at)}</td>
                       <td className="td pr-4 text-right whitespace-nowrap">
                         <Link
                           className="btn btn-ghost px-2 py-1 text-xs"

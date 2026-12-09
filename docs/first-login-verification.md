@@ -34,6 +34,6 @@
 | 1440 | [桌面淺色](images/first-login-1440-light.png) | [桌面深色](images/first-login-1440-dark.png) |
 | 390 | [手機淺色](images/first-login-390-light.png) | [手機深色](images/first-login-390-dark.png) |
 
-2026-12-07 介面調整後，這四張截圖以原生執行檔對空白資料庫重拍；畫面仍是同一個 `/first-login` 空白表單，未使用 Docker。
+2026-12-09 淺色主題調整後，這四張截圖以原生執行檔對空白資料庫重拍；畫面仍是同一個 `/first-login` 空白表單，未使用 Docker。
 
 測試容器與其獨立匿名資料卷完成後移除；既有容器、映像檔及其他資料卷保留。原有 README 圖庫和圖片保留。

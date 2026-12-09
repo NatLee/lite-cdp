@@ -53,7 +53,7 @@ export function Avatar({
       className={`grid shrink-0 place-items-center rounded-full font-semibold ${large ? "size-12 text-lg" : "size-8 text-xs"} ${
         known
           ? "bg-brand-100 text-brand-700 dark:bg-brand-950 dark:text-brand-300"
-          : "bg-zinc-100 text-zinc-400 dark:bg-zinc-800 dark:text-zinc-500"
+          : "bg-zinc-100 text-zinc-600 dark:bg-zinc-800 dark:text-zinc-300"
       }`}
     >
       {letter}

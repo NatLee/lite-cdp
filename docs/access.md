@@ -28,7 +28,7 @@ OAuth 公開 client 由管理員在原生頁面登記精確 redirect URI，使�
 
 ## 本機流程證據
 
-[登入與未綁定說明](images/access-01-login.png) · [正式映像未設定供應商](images/access-login-unconfigured.png) · [已綁定與憑證登記](images/access-02-credentials.png) · [原生同意授權](images/access-consent.png) · [真實用量與撤銷](images/access-03-usage.png) · [實際操作錄影](images/access-workflow.webm)。[390px 淺色](images/access-mobile-light.png)／[深色](images/access-mobile-dark.png)。機器核對結果見 [access-qa.json](access-qa.json)。 以上截圖、錄影與 access-qa.json 於 2026-12-08 介面調整後，以 loopback mock 供應商重跑完整流程更新；「正式映像未設定供應商」則是未設定任何供應商憑證時的登入頁。
+[登入與未綁定說明](images/access-01-login.png) · [正式映像未設定供應商](images/access-login-unconfigured.png) · [已綁定與憑證登記](images/access-02-credentials.png) · [原生同意授權](images/access-consent.png) · [真實用量與撤銷](images/access-03-usage.png) · [實際操作錄影](images/access-workflow.webm)。[390px 淺色](images/access-mobile-light.png)／[深色](images/access-mobile-dark.png)。機器核對結果見 [access-qa.json](access-qa.json)。 以上截圖、錄影與 access-qa.json 於 2026-12-09 淺色主題調整後，以 loopback mock 供應商重跑完整流程更新；「正式映像未設定供應商」則是未設定任何供應商憑證時的登入頁。
 
 `docs/capture-access.py --url http://127.0.0.1:PORT --mock-providers` 只允許隔離 loopback fixture；密碼從 `ACCESS_SCREENSHOT_PASSWORD` 讀取，官方 SDK probe 位置從 `ACCESS_CAPTURE_PROBE` 讀取（以 `cargo build --example access_probe` 由 `src/api/examples/access_probe.rs` 建置），OAuth 回呼 fixture 的埠可用 `ACCESS_CAPTURE_CALLBACK_PORT` 固定（預設隨機），不印出祕密。mock 建置需 `--features access-kit/test-support` 與 `ACCESS_TEST_MOCK_PROVIDER_URL`，正式 Docker 不開此 feature。固定 mock 可簽署 Google JWT，僅證明本機流程；未宣稱使用正式 GitHub／Google credentials 上線驗證。
 

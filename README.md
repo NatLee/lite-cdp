@@ -22,7 +22,7 @@ One Docker Compose file starts an nginx frontend and an internal Rust API, with 
 
 ## Tour
 
-Signal Console uses graphite, warm white and a single olive accent to answer three questions: **what was sent in, why two records are considered the same person, and which events actually arrived**. The site switcher and navigation stay at the top, leaving the full width for lists, identities and behaviour timelines. Every screen below comes from an isolated, fictional demo (`lite-cdp demo`), and every number is computed by the API. Light, dark and mobile views share one set of colour and spacing tokens.
+Signal Console answers three questions: **what was sent in, why two records are considered the same person, and which events actually arrived**. Light mode is light end to end: a white header and navigation, a white journey chart with a deep-olive route and lime highlights, and soft olive tints for the install hero and the sign-in story. Dark mode keeps the graphite look. The site switcher and navigation stay at the top, leaving the full width for lists, identities and behaviour timelines. Every screen below comes from an isolated, fictional demo (`lite-cdp demo`), and every number is computed by the API. Light, dark and mobile views share one set of colour and spacing tokens.
 
 ### Overview: start from a single visit
 
@@ -91,13 +91,13 @@ Account settings (帳號設定) covers your profile and password; administrators
 
 ![Sign-in page](docs/images/screenshot-login-light.png)
 
-Dark mode keeps the same hierarchy: a graphite base, lighter card surfaces and a lime accent, with body and secondary text targeting WCAG AA contrast.
+Dark mode gives the same tokens dark values: a graphite base, lighter card surfaces and a lime accent. In both themes body and secondary text meet WCAG AA contrast, checked on every screen at 1440 and 390 px.
 
 ![Overview in dark mode](docs/images/screenshot-overview-dark.png)
 ![People list in dark mode](docs/images/screenshot-people-dark.png)
 ![Journey chart detail in dark mode](docs/images/screenshot-journey-dark.png)
 
-At 390px wide nothing overflows horizontally; navigation folds into a menu, and tables and the journey chart stack vertically.
+At 390px wide the page never scrolls sideways: navigation folds into a menu, the people, page and label lists turn into stacked rows, and only the journey chart scrolls horizontally inside its own panel.
 
 <p>
   <img src="docs/images/screenshot-mobile.png" alt="Overview on mobile" width="300">

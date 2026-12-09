@@ -251,7 +251,7 @@ export function Labels() {
       )}
       {data && data.length > 0 && (
         <div className="card overflow-x-auto">
-          <table className="w-full">
+          <table className="stack-table stack-table-labels w-full">
             <thead>
               <tr className="border-b border-zinc-100 dark:border-zinc-800">
                 <th className="th pl-4">標籤</th>
@@ -278,8 +278,8 @@ export function Labels() {
                       ))}
                     </ul>
                   </td>
-                  <td className="td text-right align-top whitespace-nowrap tabular-nums">{label.min_hits} 次</td>
-                  <td className="td text-right align-top tabular-nums">
+                  <td className="td text-right align-top whitespace-nowrap tabular-nums" data-label="門檻">{label.min_hits} 次</td>
+                  <td className="td text-right align-top tabular-nums" data-label="人數">
                     <Link className="text-brand-700 hover:underline dark:text-brand-300" to={`/s/${site.id}/people?label_id=${label.id}`}>
                       {num(label.people)}
                     </Link>

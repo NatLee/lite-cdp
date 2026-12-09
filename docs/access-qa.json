@@ -6,7 +6,7 @@
   "operation": "get_site_overview",
   "api_success_delta": 2,
   "mcp_success_delta": 1,
-  "credential_id": "RpVFQwsTgdYMQDH-aitBZluMUZEmETucAEDvM0m9hLw",
+  "credential_id": "jRlOBviOuKTaV0dyZYHcd-fDUIKyD6Q7smM9Wz1SFz4",
   "revocation_denied": true,
   "mock_checks": [
     "unbound identity cannot create an account",

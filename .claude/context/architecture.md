@@ -81,6 +81,7 @@ How the rewrite works: request flow, storage, auth and access, background work, 
   - Connections and consent are in `access/`.
   - Registration is in `registration/`.
 - **Themes.** Light, dark or follow-system, stored in `localStorage` key `cdp.theme`. Dark mode sets the `dark` class on `<html>`.
+- **Colour tokens.** All colours come from theme-aware tokens in `src/web/src/polish.css`: `:root` holds the light values and `html.dark` the dark ones. Older stylesheets (`index.css`, `signal-console.css`, `journey-motion.css`) read the same tokens. Light mode is light end to end, with no dark header, journey panel, hero, code block or sign-in panel (see [decisions.md](decisions.md)). The journey SVG uses the classes `journey-lane-line`, `journey-route` and `journey-node`, not inline colours.
 
 ## Configuration
 

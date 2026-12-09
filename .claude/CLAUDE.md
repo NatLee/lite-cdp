@@ -55,7 +55,8 @@ To re-capture the README screenshots, follow README section "Re-capturing the RE
 ## Rules for this repo
 
 - **Language.** Reply to the owner (Nat Lee) in Traditional Chinese. UI copy is Traditional Chinese.
-- **Identity.** Keep the product names "Lite CDP" and "Signal Console", and the graphite, warm-white and olive identity.
+- **Identity.** Keep the product names "Lite CDP" and "Signal Console", and the warm-white, olive and lime identity (graphite in dark mode).
+- **Light mode is light end to end (owner rule, 2026-12-09).** No near-black header, navigation, chart panel, hero, code block or sign-in panel in light mode; only the logo tile, small accents and toasts may be dark. Deep olive `--ui-accent` for text and lines on white, lime only as a fill. See [decisions.md](context/decisions.md).
 - **No secrets or real data.** No secrets, real customer names or real customer data anywhere: code, tests, fixtures, screenshots or docs. Demo data (`src/api/src/demo.rs`) is synthetic and stays that way. Take screenshots only from an isolated demo instance.
 - **Origin stays out of the repo.** Do not name where this project came from (company, customers, earlier internal repos) in committed files. [legacy-origin.md](context/legacy-origin.md) is deliberately neutral; keep it that way.
 - **README is bilingual.** `README.md` is English and `README.zh_tw.md` is Traditional Chinese. They share the same sections, screenshots and commands, so update both together, and check that every image and link path exists. UI labels quoted in the English README stay in Chinese with an English gloss.
@@ -67,7 +68,7 @@ To re-capture the README screenshots, follow README section "Re-capturing the RE
   - lucide icons at 16, 20 or 24 px with stroke 1.5;
   - no `backdrop-filter`, and no Tailwind shadow or blur utilities.
 
-  Also keep text at 12px or larger. Use the `--ui-*` and `--ink-*` tokens in `src/web/src/polish.css` instead of new colours. Keep accessible names and roles stable, because the tests and capture scripts select elements by them.
+  Also keep text at 12px or larger. Use the theme-aware `--ui-*` tokens in `src/web/src/polish.css` (`--ui-chrome-*`, `--ui-panel-*`, `--ui-story-*`, `--ui-code-*` and the base `--ui-*` set) instead of new colours, and never hard-code a dark surface. Keep accessible names and roles stable, because the tests and capture scripts select elements by them.
 - **access-kit.** Do not modify `crates/access-kit/`.
 - **Rust incremental builds stay off.** `.cargo/config.toml` at the repo root sets `[build] incremental = false` for every package here. Incremental caches filled the disk on the owner's machine. Do not re-enable it, and do not set `CARGO_INCREMENTAL=1`. **Run `cargo clean` (in `src/api`, and in `crates/access-kit` if you built there) when you finish a work session.**
 - **CI.** GitHub Actions on this account is blocked by a billing limit. A red or never-started CI run is not evidence that the code is broken, so verify locally with the commands above.
@@ -79,12 +80,14 @@ To re-capture the README screenshots, follow README section "Re-capturing the RE
   - Dev origin: exactly `http://127.0.0.1:5173`.
   - `CDP_PUBLIC_URL` and `ACCESS_PUBLIC_URL` must share an origin.
 
-## Known gaps (as of 2026-12-08)
+## Known gaps (as of 2026-12-09)
 
 - The 2026-12 work (the UI polish in `polish.css`, the bilingual README, the refreshed screenshots and this context) shipped on 2026-12-08 in one squash-merged pull request.
 - The Docker Compose / nginx path and `docs/verify-signal-compose.py` were not re-run after the 2026-12 UI changes. Neither was `docs/verify-insights.py`.
 - Real GitHub and Google sign-in has never been exercised against the real providers; only the feature-gated loopback mock provider has been used (last run 2026-12-08, for the access screenshots and recording).
-- No committed script produces `first-login-*.png` or `access-login-unconfigured.png`; both sets were captured ad hoc on 2026-12-07 (see verification.md). Every other documentation image and both recordings come from the scripts in `docs/` and match the 2026-12 interface (re-checked 2026-12-08).
+- No committed script produces `first-login-*.png` or `access-login-unconfigured.png`; both sets were captured ad hoc (last on 2026-12-09, see verification.md). Every other documentation image and both recordings come from the scripts in `docs/` and were re-captured on 2026-12-09 with the light-end-to-end theme.
+- The theme audit that proves "no dark slabs in light mode, WCAG AA text in both themes" is a scratch script, not committed (method in verification.md).
+- `cover.svg` (README hero, brand artwork) still has a graphite right half. It is not app UI and was left unchanged; ask the owner before redrawing it.
 - `polish.css` overrides older rules in `index.css` and `signal-console.css` rather than replacing them; they have not been consolidated yet.
 - 2026-12-08: names of the private sibling projects were removed from the current tree: the design specs `docs/superpowers/specs/2026-11-27-themed-motion-design.md` and `2026-11-27-access-design.md` (now labelled 「私有儀表板 A／B／C」, private dashboards A/B/C), `docs/registration-verification.md`, `docs/verify-registration.py` (the admin page now comes from `--admin-path`, default `/settings`), unused fixture fields in `src/web/src/registration/ProfileName.test.tsx`, and the vendored `crates/access-kit` `INTERFACES.md` / `VERIFICATION.md` (`SNAPSHOT.json` regenerated; the four public copies are identical). Older git history still contains the names; it was deliberately not rewritten. Do not add such names back. A case-insensitive name scan also matches one romanised given name in the synthetic name table of `src/api/src/demo.rs`; it is an ordinary personal name and was left as it is.
 - The 12px card radius in `polish.css` departs from the 0/4/8px rule in `docs/superpowers/specs/2026-11-27-themed-motion-design.md` (see [decisions.md](context/decisions.md)).
