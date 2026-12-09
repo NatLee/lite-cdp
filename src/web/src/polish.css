@@ -3,6 +3,13 @@
  * surfaces, rules, radii and type for every screen in both themes.
  * Rules checked by docs/frontend_style_audit.py still apply here:
  * spacing in 4px steps, weights 400/600, no backdrop-filter.
+ *
+ * Light mode is light end to end: header, journey instrument, install hero,
+ * code and the sign-in story all use the light values below. Dark mode gives
+ * the same tokens dark values (html.dark). Never hard-code a dark surface.
+ * Contrast on white: ink 17.5:1, --ui-ink-2 10:1, --ui-muted 6.2:1,
+ * --ui-accent 7.2:1 (6.1:1 on --ui-panel-active). Lime (--ui-lime) is a
+ * fill or highlight only; text on it uses --ui-on-lime (12.2:1).
  */
 :root {
   --ui-bg: #f5f6f1;
@@ -11,19 +18,66 @@
   --ui-rule: #e1e4d9;
   --ui-rule-strong: #cdd2c2;
   --ui-ink: #171b14;
+  --ui-ink-2: #3e4536;
   --ui-muted: #5b6451;
-  --ui-accent: #596d00;
+  /* deep olive for text and lines on light surfaces */
+  --ui-accent: #4b5e00;
   --ui-accent-soft: #eef3d6;
+  --ui-lime: #c7e45b;
+  --ui-on-lime: #171b14;
   --ui-shadow: 0 1px 2px rgb(23 27 20 / 0.05);
   --ui-radius: 12px;
   --ui-radius-sm: 8px;
-  /* the route instrument stays dark in both themes */
-  --ink-bg: #171a15;
-  --ink-bg-2: #1f231c;
-  --ink-rule: #333929;
-  --ink-text: #f1f3ea;
-  --ink-muted: #b3bba6;
-  --ink-accent: #c7e45b;
+
+  /* header and navigation */
+  --ui-chrome: #ffffff;
+  --ui-chrome-rule: #e1e4d9;
+  --ui-chrome-ink: #171b14;
+  --ui-chrome-text: #3e4536;
+  --ui-chrome-muted: #5b6451;
+  --ui-chrome-brand: #4b5e00;
+  --ui-chrome-field: #ffffff;
+  --ui-chrome-field-rule: #cdd2c2;
+  --ui-chrome-track: #f1f3ec;
+  --ui-chrome-chip: #ffffff;
+  --ui-chrome-hover: #f1f3ec;
+  --ui-chrome-hover-ink: #171b14;
+  --ui-chrome-active: #eef3d6;
+  --ui-chrome-active-ink: #3d4d00;
+
+  /* journey instrument */
+  --ui-panel: #ffffff;
+  --ui-panel-side: #f7f8f3;
+  --ui-panel-rule: #e1e4d9;
+  --ui-panel-grid: #cdd2c2;
+  --ui-panel-ink: #171b14;
+  --ui-panel-text: #3e4536;
+  --ui-panel-muted: #5b6451;
+  --ui-panel-field: #ffffff;
+  --ui-panel-field-rule: #cdd2c2;
+  --ui-panel-hover: #eef0e7;
+  --ui-panel-active: #e9efd0;
+  --ui-panel-active-ink: #171b14;
+  --ui-node: #ffffff;
+  --ui-node-active: #c7e45b;
+  --ui-node-active-ink: #171b14;
+  --ui-scrollbar: #cdd2c2;
+
+  /* install hero and sign-in story */
+  --ui-story: #eef2e3;
+  --ui-story-rule: #d9dfca;
+  --ui-story-card: #ffffff;
+  --ui-story-line: #b9c0af;
+  --ui-story-dot: #ffffff;
+  --ui-story-kicker: #4b5e00;
+  --ui-idle: #7a836c;
+
+  /* code samples */
+  --ui-code: #f6f7f2;
+  --ui-code-rule: #e1e4d9;
+  --ui-code-ink: #26301a;
+  --ui-code-button: #ffffff;
+  --ui-code-button-rule: #cdd2c2;
 
   --color-zinc-100: #eceee6;
   --color-zinc-200: #e1e4d9;
@@ -49,11 +103,57 @@ html.dark {
   --ui-rule-strong: #454b3d;
   --ui-ink: #f1f3ea;
   --ui-muted: #b0b8a3;
+  --ui-ink-2: #d9ddcf;
   --ui-accent: #c7e45b;
   --ui-accent-soft: #2a311c;
+  --ui-on-lime: #101211;
   --ui-shadow: none;
-  --ink-bg: #1a1d18;
-  --ink-bg-2: #22261f;
+
+  --ui-chrome: #171a15;
+  --ui-chrome-rule: #2c3125;
+  --ui-chrome-ink: #f4f5ef;
+  --ui-chrome-text: #c9cfbd;
+  --ui-chrome-muted: #b3bba6;
+  --ui-chrome-brand: #c7e45b;
+  --ui-chrome-field: #23271f;
+  --ui-chrome-field-rule: #333929;
+  --ui-chrome-track: #23271f;
+  --ui-chrome-chip: #3a4130;
+  --ui-chrome-hover: #23271f;
+  --ui-chrome-hover-ink: #ffffff;
+  --ui-chrome-active: #2f3624;
+  --ui-chrome-active-ink: #e7f7a6;
+
+  --ui-panel: #1a1d18;
+  --ui-panel-side: transparent;
+  --ui-panel-rule: #333929;
+  --ui-panel-grid: #454a40;
+  --ui-panel-ink: #f4f5ef;
+  --ui-panel-text: #d9ddcf;
+  --ui-panel-muted: #b4bba8;
+  --ui-panel-field: #22261f;
+  --ui-panel-field-rule: #333929;
+  --ui-panel-hover: #22261f;
+  --ui-panel-active: #2f3624;
+  --ui-panel-active-ink: #ffffff;
+  --ui-node: #101211;
+  --ui-node-active: #b4bba8;
+  --ui-node-active-ink: #20231f;
+  --ui-scrollbar: #454b3d;
+
+  --ui-story: #171a15;
+  --ui-story-rule: #333929;
+  --ui-story-card: #1f231c;
+  --ui-story-line: #5d6650;
+  --ui-story-dot: #171a15;
+  --ui-story-kicker: #b4bba8;
+  --ui-idle: #818978;
+
+  --ui-code: #171a15;
+  --ui-code-rule: #333929;
+  --ui-code-ink: #e9efce;
+  --ui-code-button: #23271f;
+  --ui-code-button-rule: #454b3d;
 
   --color-zinc-700: #454b3d;
   --color-zinc-800: #2f3429;
@@ -161,7 +261,6 @@ tbody tr:hover {
 .registration-rubric,
 .observatory-heading .eyebrow,
 .observatory-section-title > span,
-.installation-signal > .eyebrow,
 .atlas-login-story .eyebrow,
 .flightplan-top,
 .flightplan-labels,
@@ -183,14 +282,16 @@ tbody tr:hover {
 }
 
 /* ---- header ---- */
+/* Light: white chrome with a quiet olive active state. Dark: graphite. */
 .atlas-header {
-  background: #171a15;
-  border-bottom: 1px solid #2c3125;
+  background: var(--ui-chrome);
+  color: var(--ui-chrome-ink);
+  border-bottom: 1px solid var(--ui-chrome-rule);
 }
 .atlas-masthead {
   min-height: 64px;
   padding: 12px 32px;
-  border-bottom: 1px solid #2c3125;
+  border-bottom: 1px solid var(--ui-chrome-rule);
 }
 .atlas-header .brand > span > span:first-child {
   font-size: 20px;
@@ -200,34 +301,47 @@ tbody tr:hover {
   font: 600 12px/1.4 var(--font-sans);
   letter-spacing: 0.12em;
   margin-top: 0;
-  color: var(--ink-accent);
+  color: var(--ui-chrome-brand);
 }
 .atlas-header .atlas-motto {
-  border-color: #333929;
-  color: var(--ink-muted);
+  border-color: var(--ui-chrome-rule);
+  color: var(--ui-chrome-muted);
   font-size: 13px;
 }
 .atlas-header .atlas-account {
   gap: 16px;
   font-size: 13px;
 }
+.atlas-header .atlas-account .btn-ghost,
+.atlas-header > .atlas-masthead > .btn-ghost {
+  color: var(--ui-chrome-text);
+}
+.atlas-header .atlas-account .btn-ghost:hover,
+.atlas-header > .atlas-masthead > .btn-ghost:hover {
+  background: var(--ui-chrome-hover);
+  color: var(--ui-chrome-hover-ink);
+}
 .atlas-header .atlas-account [role="radiogroup"] {
-  background: #23271f;
+  background: var(--ui-chrome-track);
   border-radius: var(--ui-radius-sm);
 }
 .atlas-header .atlas-account [role="radio"] {
   border-radius: 4px;
-  color: var(--ink-muted);
+  color: var(--ui-chrome-muted);
+}
+.atlas-header .atlas-account [role="radio"]:hover {
+  color: var(--ui-chrome-hover-ink);
 }
 .atlas-header .atlas-account [role="radio"][aria-checked="true"] {
-  background: #3a4130;
-  color: var(--ink-accent);
+  background: var(--ui-chrome-chip);
+  color: var(--ui-chrome-brand);
+  box-shadow: var(--ui-shadow);
 }
 .atlas-navigation {
   min-height: 48px;
   padding: 0 32px;
   gap: 4px;
-  background: #171a15;
+  background: var(--ui-chrome);
   border: 0;
 }
 .atlas-navigation select {
@@ -235,10 +349,10 @@ tbody tr:hover {
   min-height: 32px;
   margin: 0 16px 0 0;
   padding: 4px 28px 4px 12px;
-  border: 1px solid #333929;
+  border: 1px solid var(--ui-chrome-field-rule);
   border-radius: var(--ui-radius-sm);
-  background: #23271f;
-  color: var(--ink-text);
+  background: var(--ui-chrome-field);
+  color: var(--ui-chrome-ink);
   font-size: 13px;
 }
 .atlas-navigation .atlas-nav-link {
@@ -248,15 +362,15 @@ tbody tr:hover {
   border: 0;
   border-radius: var(--ui-radius-sm);
   font-size: 13px;
-  color: #c9cfbd;
+  color: var(--ui-chrome-text);
 }
 .atlas-header .atlas-nav-link:hover {
-  background: #23271f;
-  color: #fff;
+  background: var(--ui-chrome-hover);
+  color: var(--ui-chrome-hover-ink);
 }
 .atlas-navigation .atlas-nav-link[aria-current="page"] {
-  background: #2f3624;
-  color: #e7f7a6;
+  background: var(--ui-chrome-active);
+  color: var(--ui-chrome-active-ink);
   font-weight: 600;
 }
 .atlas-mobile {
@@ -366,30 +480,36 @@ tbody tr:hover {
 }
 
 /* ---- overview: journey instrument ---- */
+/* Light: a white instrument with deep-olive route and lime selection. */
 .journey-observatory {
   overflow: hidden;
-  border: 1px solid var(--ink-rule);
+  border: 1px solid var(--ui-panel-rule);
   border-radius: var(--ui-radius);
-  background: var(--ink-bg);
-  color: var(--ink-text);
+  background: var(--ui-panel);
+  color: var(--ui-panel-ink);
+  box-shadow: var(--ui-shadow);
 }
 .observatory-heading {
   padding: 28px 32px 24px;
   background: transparent;
-  border-bottom: 1px solid var(--ink-rule);
+  border-bottom: 1px solid var(--ui-panel-rule);
 }
 .observatory-heading .eyebrow {
-  color: var(--ink-accent);
+  color: var(--ui-accent);
 }
 .observatory-heading h2 {
   margin: 8px 0;
   font-size: 26px;
   letter-spacing: -0.02em;
+  color: var(--ui-panel-ink);
 }
 .observatory-heading p {
   font-size: 13px;
   line-height: 1.7;
-  color: var(--ink-muted);
+  color: var(--ui-panel-muted);
+}
+.observatory-coordinate {
+  color: var(--ui-panel-muted);
 }
 .observatory-coordinate > svg {
   border: 0;
@@ -401,103 +521,166 @@ tbody tr:hover {
 }
 .visitor-selector {
   padding: 8px 8px 16px;
-  background: transparent;
-  border-right: 1px solid var(--ink-rule);
+  background: var(--ui-panel-side);
+  border-right: 1px solid var(--ui-panel-rule);
 }
 .visitor-selector-title {
   padding: 12px 12px 12px;
   border-bottom: 0;
-  color: var(--ink-muted);
+  color: var(--ui-panel-muted);
 }
 .visitor-selector > button {
   padding: 12px;
   border: 0;
   border-radius: var(--ui-radius-sm);
-  color: #d9ddcf;
+  color: var(--ui-panel-text);
 }
 .visitor-selector > button:hover {
-  background: var(--ink-bg-2);
+  background: var(--ui-panel-hover);
 }
 .visitor-selector > button[aria-pressed="true"] {
-  background: #2f3624;
-  color: #fff;
+  background: var(--ui-panel-active);
+  color: var(--ui-panel-active-ink);
 }
 .visitor-selector b {
   font-size: 13px;
 }
+.visitor-selector small {
+  color: var(--ui-panel-muted);
+}
 .visitor-index {
   font-size: 12px;
-  color: #8d9681;
+  color: var(--ui-panel-muted);
 }
 .visitor-selector > a {
   padding: 16px 12px 0;
   font-size: 13px;
-  color: var(--ink-accent);
+  color: var(--ui-accent);
 }
 .selected-visitor {
   padding: 16px 24px;
   background: transparent;
-  border-bottom: 1px solid var(--ink-rule);
+  border-bottom: 1px solid var(--ui-panel-rule);
   font-size: 13px;
-  color: var(--ink-muted);
+  color: var(--ui-panel-muted);
 }
 .selected-visitor b {
   font-size: 14px;
+  color: var(--ui-panel-ink);
 }
 .selected-visitor a {
   font-size: 13px;
-  color: var(--ink-accent);
+  color: var(--ui-accent);
 }
 .journey-controls label > span {
-  color: var(--ink-muted);
+  color: var(--ui-panel-muted);
 }
 .journey-controls select {
   min-height: 36px;
   padding: 8px 28px 8px 12px;
-  border: 1px solid var(--ink-rule);
+  border: 1px solid var(--ui-panel-field-rule);
   border-radius: var(--ui-radius-sm);
-  background: var(--ink-bg-2);
+  background: var(--ui-panel-field);
   font-size: 13px;
-  color: var(--ink-text);
+  color: var(--ui-panel-ink);
 }
 .journey-session-count > strong {
+  flex-shrink: 0;
+  white-space: nowrap;
   font: 600 36px/1 var(--font-sans);
   letter-spacing: -0.02em;
-  color: var(--ink-accent);
+  color: var(--ui-accent);
+}
+.journey-session-count > span {
+  color: var(--ui-panel-muted);
+}
+.journey-session-count b {
+  color: var(--ui-panel-text);
 }
 .journey-instrument {
   background-image: none;
-  border-top: 1px solid var(--ink-rule);
-  border-bottom: 1px solid var(--ink-rule);
-}
-.journey-lanes {
-  background: transparent;
-  border-right: 1px solid var(--ink-rule);
+  border-top: 1px solid var(--ui-panel-rule);
+  border-bottom: 1px solid var(--ui-panel-rule);
 }
 .journey-lanes {
   width: 104px;
+  background: transparent;
+  border-right: 1px solid var(--ui-panel-rule);
 }
 .journey-lanes > span {
   letter-spacing: 0.02em;
-  color: var(--ink-text);
+  color: var(--ui-panel-ink);
 }
 .journey-lanes small {
-  color: var(--ink-muted);
+  color: var(--ui-panel-muted);
 }
 .journey-scroll {
-  scrollbar-color: #454b3d transparent;
+  scrollbar-color: var(--ui-scrollbar) transparent;
 }
-.journey-focus dl {
-  border-left-color: var(--ink-rule);
+/* route geometry (JourneyExplorer.tsx) */
+.journey-canvas .journey-lane-line {
+  stroke: var(--ui-panel-grid);
+}
+.journey-canvas .journey-route {
+  stroke: var(--ui-accent);
+}
+.journey-canvas .journey-node {
+  fill: var(--ui-node);
+  stroke: var(--ui-panel-muted);
+}
+.point-cross {
+  color: var(--ui-panel-text);
+}
+.journey-point[aria-pressed="true"] .point-cross {
+  background: var(--ui-node-active);
+  color: var(--ui-node-active-ink);
+}
+.journey-point .point-label time,
+.journey-point .point-label small {
+  color: var(--ui-panel-muted);
+}
+.journey-point .point-label b,
+.journey-point[aria-pressed="true"] .point-label b {
+  color: var(--ui-panel-ink);
+}
+.journey-point:focus-visible {
+  outline-color: var(--ui-panel-text);
+}
+/* labels sit on the panel colour so the route never runs through text */
+.point-label > time,
+.point-label > b,
+.point-label > small {
+  padding: 0 4px;
+  border-radius: 4px;
+  background: var(--ui-panel);
+}
+.focus-cross,
+.focus-description > span,
+.focus-description > code,
+.journey-focus dt,
+.journey-focus dd {
+  color: var(--ui-panel-muted);
 }
 .focus-description > strong {
   font-size: 14px;
+  color: var(--ui-panel-ink);
+}
+.journey-focus dl {
+  border-left-color: var(--ui-panel-rule);
 }
 .journey-footnote {
-  border-top-color: var(--ink-rule);
+  border-top-color: var(--ui-panel-rule);
+  color: var(--ui-panel-muted);
+}
+.journey-footnote i {
+  background: var(--ui-panel-muted);
+}
+.journey-empty {
+  color: var(--ui-panel-muted);
 }
 .person-event-ledger .journey-map {
-  background: var(--ink-bg);
+  background: var(--ui-panel);
+  color: var(--ui-panel-ink);
 }
 
 /* ---- overview: audience grid and traffic ---- */
@@ -568,10 +751,12 @@ tbody tr:hover {
 }
 
 /* ---- install & settings workbench ---- */
+/* Light: a softly tinted olive hero; the second headline line is deep olive. */
 .signal-hero {
-  border: 1px solid var(--ink-rule);
+  border: 1px solid var(--ui-story-rule);
   border-radius: var(--ui-radius);
-  background: #171a15;
+  background: var(--ui-story);
+  color: var(--ui-panel-ink);
 }
 .signal-hero:before {
   content: none;
@@ -582,12 +767,27 @@ tbody tr:hover {
   letter-spacing: -0.02em;
   margin: 8px 0 16px;
 }
+.signal-hero .signal-kicker,
+.signal-hero h2 em,
+.signal-hero-index b {
+  color: var(--ui-accent);
+}
+.signal-hero p:not(.signal-kicker),
+.signal-status {
+  color: var(--ui-panel-text);
+}
 .signal-hero-index,
 .signal-status {
-  border-color: var(--ink-rule);
+  border-color: var(--ui-story-rule);
 }
 .signal-hero-index b {
   font: 600 20px/1 var(--font-mono);
+}
+.status-dot {
+  background: var(--ui-accent);
+}
+.status-dot.idle {
+  background: var(--ui-idle);
 }
 .signal-status {
   font-size: 13px;
@@ -642,19 +842,22 @@ tbody tr:hover {
   background: var(--ui-surface-2);
   border-color: transparent;
 }
+/* Light: code sits on a light code surface, not a dark slab. */
 .signal-code {
-  border: 1px solid var(--ink-rule);
+  border: 1px solid var(--ui-code-rule);
   border-radius: var(--ui-radius-sm);
-  background: #171a15;
+  background: var(--ui-code);
+  color: var(--ui-code-ink);
   overflow: hidden;
 }
 .signal-code pre {
   font-size: 13px;
 }
 .signal-code > button {
-  border: 1px solid #454b3d;
+  border: 1px solid var(--ui-code-button-rule);
   border-radius: var(--ui-radius-sm);
-  background: #23271f;
+  background: var(--ui-code-button);
+  color: var(--ui-code-ink);
 }
 .framework-tabs button {
   padding: 12px 16px;
@@ -690,59 +893,65 @@ tbody tr:hover {
 .signal-data-note {
   border-top: 1px solid var(--ui-rule);
 }
-.installation-signal {
-  border-radius: var(--ui-radius);
-  background: #171a15;
-}
-.instrument-guide > ol > li > span {
-  border-radius: var(--ui-radius-sm);
-}
 .ledger-section-heading {
   background: var(--ui-surface-2);
   color: var(--ui-muted);
 }
 
 /* ---- login / registration ---- */
+/* Light: the story half is a soft olive tint with a white route card. */
 .atlas-login-story {
-  background: #171a15;
+  background: var(--ui-story);
   background-image: none;
+  color: var(--ui-panel-ink);
+}
+.atlas-login-story .eyebrow {
+  color: var(--ui-story-kicker);
 }
 .atlas-login-story h2 {
   font-size: clamp(32px, 3.6vw, 44px);
   font-weight: 600;
   letter-spacing: -0.02em;
+  color: var(--ui-panel-ink);
 }
 .atlas-login-story p {
   font-size: 14px;
-  color: var(--ink-muted);
+  color: var(--ui-panel-muted);
 }
 .login-flightplan {
-  border: 1px solid var(--ink-rule);
+  border: 1px solid var(--ui-story-rule);
   border-radius: var(--ui-radius);
-  background: #1f231c;
+  background: var(--ui-story-card);
+}
+.flightplan-top,
+.flightplan-labels,
+.flightplan-caption {
+  color: var(--ui-panel-muted);
 }
 .flightplan-route:before {
-  background: #5d6650;
+  background: var(--ui-story-line);
 }
 .flightplan-route i {
   outline: 0;
-  border-color: var(--ink-muted);
-  background: #171a15;
+  border-color: var(--ui-panel-muted);
+  background: var(--ui-story-dot);
 }
 .flightplan-route i:nth-child(2) {
-  border-color: var(--ink-accent);
-  background: var(--ink-accent);
+  border-color: var(--ui-accent);
+  background: var(--ui-lime);
 }
 .flightplan-labels small {
   font-size: 13px;
   font-weight: 400;
+  color: var(--ui-panel-text);
 }
 .flightplan-caption {
-  border-top-color: var(--ink-rule);
+  border-top-color: var(--ui-story-rule);
 }
 .flightplan-caption b {
   font: 600 20px/1.4 var(--font-sans);
   letter-spacing: -0.01em;
+  color: var(--ui-panel-ink);
 }
 .atlas-login-form,
 .dark .atlas-login-form {
@@ -876,7 +1085,7 @@ tbody tr:hover {
     padding: 8px;
     gap: 4px;
     border-right: 0;
-    border-bottom: 1px solid var(--ink-rule);
+    border-bottom: 1px solid var(--ui-panel-rule);
   }
   .visitor-selector > button {
     padding: 12px;
@@ -884,7 +1093,11 @@ tbody tr:hover {
   }
   .journey-lanes {
     width: 76px;
-    padding: 32px 8px 0 12px;
+    padding: 32px 4px 0 12px;
+  }
+  .journey-lanes > span {
+    letter-spacing: 0;
+    white-space: nowrap;
   }
   .observatory-section-title {
     margin-top: 32px;
@@ -896,18 +1109,70 @@ tbody tr:hover {
   .dark .engagement-heading {
     padding: 20px 16px;
   }
-  .installation-flow {
-    border-left-color: var(--ink-rule);
-  }
   .signal-hero h2 {
     font-size: 28px;
   }
   .signal-hero-index {
-    border-color: var(--ink-rule);
+    border-color: var(--ui-story-rule);
   }
   .td,
   .th {
     padding: 12px;
+  }
+}
+
+/* Narrow screens: label and page tables become stacked rows, no squeezed columns. */
+@media (max-width: 639px) {
+  .stack-table thead {
+    display: none;
+  }
+  .stack-table tbody tr {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: start;
+    gap: 8px 16px;
+    padding: 16px;
+  }
+  .stack-table td {
+    display: block;
+    max-width: none;
+    padding: 0;
+    text-align: left;
+  }
+  .stack-table td[data-label]::before {
+    content: attr(data-label);
+    margin-right: 8px;
+    font-size: 12px;
+    color: var(--ui-muted);
+  }
+  .stack-table-labels td:nth-child(1) {
+    grid-area: 1 / 1;
+  }
+  .stack-table-labels td:nth-child(5) {
+    grid-area: 1 / 2;
+    text-align: right;
+  }
+  .stack-table-labels td:nth-child(2) {
+    grid-column: 1 / -1;
+  }
+  .stack-table-labels td:nth-child(4) {
+    text-align: right;
+  }
+  .stack-table-pages tbody tr {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .stack-table-pages td:nth-child(1) {
+    grid-area: 1 / 1 / 2 / 3;
+  }
+  .stack-table-pages td:nth-child(6) {
+    grid-area: 1 / 3;
+    text-align: right;
+  }
+  .stack-table-pages td:nth-child(2) {
+    grid-column: 1 / -1;
+  }
+  .stack-table-pages td:nth-child(2):not(:has(*)) {
+    display: none;
   }
 }
 

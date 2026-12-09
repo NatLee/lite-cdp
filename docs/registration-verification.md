@@ -42,7 +42,7 @@ The screenshots contain blank password fields. All credentials were temporary an
 
 ## Screenshots
 
-Registration was captured at 1440px and 390px width in both themes. Review screenshots focus on the registration panel, retaining the selected viewport width so controls and audit entries remain readable. The eight images were regenerated on 2026-12-07, after the interface refresh, by the same harness (Chrome for Testing via `PLAYWRIGHT_CHROMIUM_EXECUTABLE`); all 22 of its checks passed.
+Registration was captured at 1440px and 390px width in both themes. Review screenshots focus on the registration panel, retaining the selected viewport width so controls and audit entries remain readable. The eight images were regenerated on 2026-12-09, after the light-end-to-end theme change, by the same harness (Chrome for Testing via `PLAYWRIGHT_CHROMIUM_EXECUTABLE`); all 22 of its checks passed.
 
 | Surface | Desktop light | Desktop dark | Mobile light | Mobile dark |
 | --- | --- | --- | --- | --- |

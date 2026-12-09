@@ -6,6 +6,9 @@ Notable changes to Lite CDP are documented here using [Keep a Changelog](https:/
 
 ### Changed
 
+- Make the light theme light end to end: a white header and navigation with a quiet olive active state, a white journey chart with a deep-olive route and lime selection, soft olive tints for the install hero and the sign-in story, and light code samples. The formerly always-dark colours are now theme-aware tokens in `src/web/src/polish.css`, and dark mode keeps its graphite look.
+- Show the label and page lists as stacked rows on narrow screens instead of squeezed table columns.
+- Re-capture every documentation screenshot and both recordings with the light-end-to-end theme.
 - Remove the names of private sibling projects from the current design specs, verification notes and the vendored `crates/access-kit` documentation (snapshot hashes regenerated); `docs/verify-registration.py` now takes the admin page from `--admin-path` (default `/settings`), and a registration test drops fixture fields it never used. Older git history is unchanged.
 - Refine the Signal Console interface with a shared set of surface, border, radius and type tokens (`src/web/src/polish.css`): calmer cards and tables, one clear primary action per screen, pill navigation and matching light and dark themes.
 - Raise the smallest interface text to 12px and use regular sans-serif labels instead of wide-tracked monospace eyebrows for better Chinese readability.
@@ -18,6 +21,8 @@ Notable changes to Lite CDP are documented here using [Keep a Changelog](https:/
 
 ### Fixed
 
+- Raise contrast that fell below WCAG AA: the visitor index numbers in the journey list, the anonymous visitor avatar and the danger button in dark mode.
+- Keep the journey's lane labels and event count on one line on narrow screens.
 - Stop the segment editor from requesting a preview that the API rejects when the audience is "everyone" and no condition has been added; it now explains that a condition is needed.
 - Translate the "provider credentials are not configured" notice on the login and connections screens.
 - Keep chip and button icons at their declared size on narrow screens.

@@ -68,7 +68,7 @@ Dated decisions, their reasons, and what the owner has asked for or rejected. Re
   - **Tokens.**
     - The light theme uses a warm off-white background with white cards, soft olive-grey rules and an olive accent.
     - The dark theme uses a graphite background with a lime accent.
-    - The journey chart (the "instrument") stays dark in both themes.
+    - At the time the journey chart (the "instrument") stayed dark in both themes; the 2026-12-09 rule below replaced that.
   - **Cards.**
     - Cards are now **12px radius with a 1px, 5%-alpha shadow**, and controls are 8px. This knowingly departs from the 0/4/8px rule above, to meet the owner's request for a more polished look.
     - If the owner prefers the stricter rule, change `--ui-radius` in `polish.css`.
@@ -78,7 +78,11 @@ Dated decisions, their reasons, and what the owner has asked for or rejected. Re
     - Page titles are 28px and stat numbers 32px.
   - **Mobile.** The people list hides secondary columns and shows labels under the name instead of scrolling sideways.
   - **Lint.** The frontend has no ESLint/Prettier, and none was added. The checks are `tsc -b`, vitest and the style audit; Rust uses `cargo fmt` and `clippy -D warnings`.
-- **Light-theme caution.** On 2026-12-08, for a sibling repo, the owner disliked dark sidebars and large dark panels inside a light theme. Here the light theme still has a graphite header and the always-dark journey chart. The owner has not raised this for this repo; ask before adding more dark surfaces to light mode.
+- **2026-12-09, owner rule: light mode is light end to end.** The owner had already rejected "a light theme with a dark sidebar and dark chart panels" in a sibling repo and asked for this repo to follow the same rule. Before this change the light theme still had a near-black header and navigation, a dark journey instrument (overview and person pages), a dark 「一段程式」 install hero, dark code blocks and a dark left half on the sign-in, first-login and registration pages.
+  - **Rule.** In light mode there are no large near-black surfaces: the header and navigation are white with a quiet olive active state; the journey instrument is white; the install hero and sign-in story use a soft olive tint (`--ui-story`); code samples sit on a light code surface. Only the logo tile, small accents and transient toasts may stay dark. Do not bring back dark slabs in light mode and do not force the `dark` class onto parts of the light layout.
+  - **Colour.** On white, text and lines use the deep olive `--ui-accent` `#4b5e00` (7.2:1; 6.1:1 on the selected-row tint); secondary text `--ui-muted` `#5b6451` (6.2:1); lime `#c7e45b` (`--ui-lime`, `--ui-node-active`) is only a fill or highlight, with `--ui-on-lime` text (12.2:1). The olive primary button stays `brand-600` `#596d00` with white text (5.8:1).
+  - **How it is built.** The always-dark literals and the old `--ink-*` tokens were replaced by theme-aware tokens in `src/web/src/polish.css`: `--ui-chrome-*` (header and navigation), `--ui-panel-*` and `--ui-node*` (journey instrument), `--ui-story-*` (install hero and sign-in story), `--ui-code-*` and `--ui-scrollbar`. `html.dark` gives the same tokens the previous dark values, so dark mode looks as before. `index.css`, `signal-console.css`, `journey-motion.css` and the journey SVG (`JourneyExplorer.tsx`, now CSS classes instead of hard-coded `stroke`/`fill`) all read these tokens; unused dark rules for the old install banner were deleted.
+  - **Checked.** A scratch audit (not committed) looked at 56 page/theme/width combinations (every route plus sign-in, registration and first-login, light and dark, 1440 and 390 px): no near-black surface larger than 6,000 px² in light mode, no text below WCAG AA in either theme, no horizontal overflow.
 
 ## Documentation
 
