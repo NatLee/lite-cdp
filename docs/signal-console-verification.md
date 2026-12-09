@@ -50,7 +50,7 @@ docker compose build --build-arg CARGO_BUILD_JOBS=2
 python3 docs/verify-signal-compose.py
 ```
 
-Native Chrome verification on this workstation used `/Users/natlee/miniconda3/bin/python3`. The existing broader nginx regression script was `/tmp/verify-nginx-compose.py --skip-build lite-cdp`; its result and cleanup logs are `/tmp/lite-cdp-nginx-compose.result.json` and `/tmp/lite-cdp-nginx-compose.cleanup.log`. This auxiliary cross-project script is not a repository runtime dependency.
+Native Chrome verification on this workstation used a local Python 3 interpreter. The existing broader nginx regression script was `verify-nginx-compose.py --skip-build lite-cdp`; its result and cleanup logs were written to the workstation's temporary directory. This auxiliary cross-project script is not a repository runtime dependency.
 
 ## Boundaries
 
