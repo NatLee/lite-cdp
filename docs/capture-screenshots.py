@@ -67,7 +67,7 @@ async def main():
         for route, name in routes:
             await shot(route, f"screenshot-{name}-light.png", full=name == "overview")
         await shot(base + "/overview", "screenshot-journey-light.png", selector=".journey-observatory")
-        # Supporting screens used by the README tour; they are captured but not part of the mobile route sweep.
+        # Supporting screens used by the tour (docs/tour.md); they are captured but not part of the mobile route sweep.
         for route, name in [(base + "/pages", "pages"), (base + "/segments", "segments"), ("/connections", "connections"), ("/settings", "settings")]:
             await shot(route, f"screenshot-{name}-light.png")
         await page.get_by_role("radio", name="深色", exact=True).click()
