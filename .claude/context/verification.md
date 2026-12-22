@@ -46,7 +46,9 @@ CI (`.github/workflows/ci.yml`) has three jobs:
 
 ## Screenshot and capture workflow
 
-The README's "Re-capturing the README screenshots" section gives the commands. This section covers the quirks.
+The "Re-capturing the screenshots" section of `docs/development.md` gives the commands. This section covers the quirks.
+
+- **README gallery.** The README shows 1200x750 WebP crops from `docs/images/gallery/`, each linking to its full-size PNG. After re-capturing a screenshot, redo its crop, for example `magick screenshot-people-light.png -crop 1440x900+0+0 +repage -resize 1200x750 -quality 82 gallery/people.webp` (`identity.webp` is `1360x850+0+0` of `signal-identity-light.png`).
 
 - **Python and browser.**
   - Python Playwright is not vendored; use any virtualenv that has `playwright`. Pillow was not available; crop with Homebrew `ffmpeg -i in.png -vf crop=W:H:X:Y out.png` (`sips --cropOffset` did not crop from the top-left reliably).

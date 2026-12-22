@@ -15,7 +15,7 @@ Lite CDP, shown in the UI as **Signal Console**, is a small self-hosted customer
 | `crates/access-kit/` | Vendored shared access core: account linking, API keys, OAuth, MCP at `/mcp`, REST at `/api/v1`, usage audit. **Do not edit it.** It is a checksummed snapshot (`SNAPSHOT.json`). This app's adapter is `src/api/src/access.rs` plus `access_registry.rs`. |
 | `src/web/` | Vite 7, React 19, react-router 7, Tailwind 4, lucide-react and vitest. CSS loads in this order: `index.css` (which imports `journey-motion.css`), then `signal-console.css`, then `polish.css`, the final token layer. |
 | `deploy/`, `Dockerfile`, `docker-compose.yml` | nginx config for Compose. Dockerfile targets are `runtime` (internal API), `frontend` (nginx + SPA) and `standalone`. Compose publishes only nginx, on port 8585. |
-| `docs/` | API reference (`api.md`), tracking contract (`tracking.md`), access, deployment and verification records, capture and verify scripts (`*.py`), `smoke-test.sh` and `images/`. `docs/superpowers/` holds the earlier specs and plans. |
+| `docs/` | Bilingual pages behind the README (`tour.md`, `configuration.md`, `accounts.md`, `development.md`, each with a `.zh_tw.md` twin), API reference (`api.md`), tracking contract (`tracking.md`), access, deployment and verification records, capture and verify scripts (`*.py`), `smoke-test.sh` and `images/`. `docs/superpowers/` holds the earlier specs and plans. |
 
 ## Commands
 
@@ -43,7 +43,7 @@ docker compose up -d --build
 
 Server configuration is entirely environment variables. They use the prefix `CDP_`, except the access-kit ones, which use `ACCESS_`; the list is in [architecture.md](context/architecture.md#configuration).
 
-To re-capture the README screenshots, follow README section "Re-capturing the README screenshots" and the quirks in [verification.md](context/verification.md). These environment variables matter, listed by name only:
+To re-capture the README screenshots, follow the section "Re-capturing the screenshots" in `docs/development.md` and the quirks in [verification.md](context/verification.md). These environment variables matter, listed by name only:
 
 - `DEMO_URL`, `DEMO_PASSWORD` and `DEMO_USERNAME`
 - `CDP_DEMO_PASSWORD`
@@ -59,7 +59,7 @@ To re-capture the README screenshots, follow README section "Re-capturing the RE
 - **Light mode is light end to end (owner rule, 2026-12-09).** No near-black header, navigation, chart panel, hero, code block or sign-in panel in light mode; only the logo tile, small accents and toasts may be dark. Deep olive `--ui-accent` for text and lines on white, lime only as a fill. See [decisions.md](context/decisions.md).
 - **No secrets or real data.** No secrets, real customer names or real customer data anywhere: code, tests, fixtures, screenshots or docs. Demo data (`src/api/src/demo.rs`) is synthetic and stays that way. Take screenshots only from an isolated demo instance.
 - **Origin stays out of the repo.** Do not name where this project came from (company, customers, earlier internal repos) in committed files. [legacy-origin.md](context/legacy-origin.md) is deliberately neutral; keep it that way.
-- **README is bilingual.** `README.md` is English and `README.zh_tw.md` is Traditional Chinese. They share the same sections, screenshots and commands, so update both together, and check that every image and link path exists. UI labels quoted in the English README stay in Chinese with an English gloss.
+- **README is bilingual.** `README.md` is English and `README.zh_tw.md` is Traditional Chinese. They share the same sections, screenshots and commands, so update both together, and check that every image and link path exists. UI labels quoted in the English pages stay in Chinese with an English gloss. The README is a short introduction; details belong in the bilingual pages under `docs/`.
 - **CHANGELOG.** A user-visible change gets an entry under `## [Unreleased]` in `CHANGELOG.md` (Keep a Changelog, in English).
 - **Tests.** Never weaken or delete a test to make it pass. If a test encodes the wrong contract, correct it to the real one and say so.
 - **Frontend style.** `docs/frontend_style_audit.py` enforces these rules, and the capture scripts check them again at runtime:
