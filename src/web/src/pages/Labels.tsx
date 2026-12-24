@@ -3,7 +3,7 @@ import { useEffect, useState } from "react";
 import { Link, useSearchParams } from "react-router";
 import { api } from "../api";
 import { PageBody, useSite } from "../components/Layout";
-import { Badge, Dialog, Empty, ErrorBanner, Loading, PageHeader, Spinner, useToast, type BadgeTone } from "../components/ui";
+import { Badge, Dialog, Empty, ErrorBanner, Loading, NumberInput, PageHeader, Spinner, useConfirm, useToast, type BadgeTone } from "../components/ui";
 import { COLORS, COLOR_LABEL, RULE_KINDS, RULE_LABEL, RULE_PLACEHOLDER, num } from "../lib/format";
 import { errorText, useAsync } from "../lib/hooks";
 import type { Label, Rule, RuleKind } from "../types";
@@ -47,6 +47,15 @@ function LabelDialog({
     setRules((current) => current.map((r, i) => (i === index ? { ...r, ...change } : r)));
 
   const filled = rules.filter((r) => r.value.trim());
+  // 和打開時比，有改過才問要不要放棄
+  const content = JSON.stringify([name, color, description, minHits, rules]);
+  const opened = JSON.stringify([
+    label?.name ?? "",
+    label?.color ?? "brand",
+    label?.description ?? "",
+    label?.min_hits ?? 1,
+    label?.rules ?? [{ kind: "path_prefix", value: path ?? "" }],
+  ]);
 
   const save = async () => {
     setBusy(true);
@@ -70,12 +79,14 @@ function LabelDialog({
       wide
       title={label ? `編輯標籤「${label.name}」` : "新增標籤"}
       onClose={onClose}
+      onSubmit={() => void save()}
+      dirty={content !== opened}
       footer={
         <>
-          <button className="btn btn-secondary" onClick={onClose}>
+          <button type="button" className="btn btn-secondary" onClick={onClose}>
             取消
           </button>
-          <button className="btn btn-primary" disabled={busy || !name.trim() || filled.length === 0} onClick={() => void save()}>
+          <button className="btn btn-primary" disabled={busy || !name.trim() || filled.length === 0}>
             {busy && <Spinner />} {label ? "儲存" : "建立"}
           </button>
         </>
@@ -169,7 +180,7 @@ function LabelDialog({
           </div>
           <button
             type="button"
-            className="btn btn-ghost mt-2 px-2 text-xs"
+            className="btn btn-ghost btn-sm mt-2"
             disabled={rules.length >= 20}
             onClick={() => setRules((current) => [...current, { kind: "path_prefix", value: "" }])}
           >
@@ -180,15 +191,7 @@ function LabelDialog({
           <label className="label" htmlFor="label-min-hits">
             符合幾次才算
           </label>
-          <input
-            id="label-min-hits"
-            className="input w-28"
-            type="number"
-            min={1}
-            max={1000}
-            value={minHits}
-            onChange={(e) => setMinHits(Math.max(1, Number(e.target.value) || 1))}
-          />
+          <NumberInput id="label-min-hits" className="input w-28" min={1} max={1000} value={minHits} onChange={setMinHits} />
           <p className="hint">設成 3，就是看了 3 次以上才有這個標籤；適合用來找「很有興趣」的人。</p>
         </div>
         {error && <ErrorBanner message={error} />}
@@ -203,8 +206,7 @@ export function Labels() {
   const [params, setParams] = useSearchParams();
   const { data, error, reload } = useAsync(() => api.labels(site.id), [site.id]);
   const [dialog, setDialog] = useState<{ label?: Label; path?: string } | null>(null);
-  const [removing, setRemoving] = useState<Label | null>(null);
-  const [busy, setBusy] = useState(false);
+  const { ask, dialog: confirmation } = useConfirm();
 
   // 從「頁面」按「建標籤」過來：直接打開填好路徑的視窗
   const path = params.get("path");
@@ -214,20 +216,17 @@ export function Labels() {
     setParams({}, { replace: true });
   }, [path]);
 
-  const remove = async () => {
-    if (!removing) return;
-    setBusy(true);
-    try {
-      await api.deleteLabel(site.id, removing.id);
-      toast(`刪掉了標籤「${removing.name}」`);
-      setRemoving(null);
-      await reload();
-    } catch (e) {
-      toast(errorText(e), "error");
-    } finally {
-      setBusy(false);
-    }
-  };
+  const remove = (label: Label) =>
+    ask({
+      title: `刪除標籤「${label.name}」？`,
+      body: `${num(label.people)} 個人身上的這個標籤會一起拿掉；訪客的瀏覽紀錄不受影響。還有分群用到它的話要先改掉分群。`,
+      action: "刪除",
+      run: async () => {
+        await api.deleteLabel(site.id, label.id);
+        toast(`刪掉了標籤「${label.name}」`);
+        await reload();
+      },
+    });
 
   return (
     <PageBody>
@@ -254,21 +253,21 @@ export function Labels() {
           <table className="stack-table stack-table-labels w-full">
             <thead>
               <tr className="border-b border-zinc-100 dark:border-zinc-800">
-                <th className="th pl-4">標籤</th>
+                <th className="th">標籤</th>
                 <th className="th">規則</th>
                 <th className="th text-right">門檻</th>
                 <th className="th text-right">人數</th>
-                <th className="th pr-4" />
+                <th className="th" />
               </tr>
             </thead>
             <tbody className="divide-y divide-zinc-100 dark:divide-zinc-800">
               {data.map((label) => (
                 <tr key={label.id}>
-                  <td className="td pl-4 align-top">
+                  <td className="td">
                     <Badge tone={label.color}>{label.name}</Badge>
                     {label.description && <p className="mt-1 max-w-64 text-xs text-zinc-500 dark:text-zinc-400">{label.description}</p>}
                   </td>
-                  <td className="td align-top">
+                  <td className="td">
                     <ul className="flex flex-col gap-1">
                       {label.rules.map((rule, i) => (
                         <li key={i} className="text-xs text-zinc-600 dark:text-zinc-300">
@@ -278,17 +277,17 @@ export function Labels() {
                       ))}
                     </ul>
                   </td>
-                  <td className="td text-right align-top whitespace-nowrap tabular-nums" data-label="門檻">{label.min_hits} 次</td>
-                  <td className="td text-right align-top tabular-nums" data-label="人數">
+                  <td className="td whitespace-nowrap tabular-nums sm:text-right" data-label="門檻">{label.min_hits} 次</td>
+                  <td className="td text-right tabular-nums" data-label="人數">
                     <Link className="text-brand-700 hover:underline dark:text-brand-300" to={`/s/${site.id}/people?label_id=${label.id}`}>
                       {num(label.people)}
                     </Link>
                   </td>
-                  <td className="td pr-4 text-right align-top whitespace-nowrap">
-                    <button className="btn btn-ghost px-2 py-1 text-xs" onClick={() => setDialog({ label })}>
+                  <td className="td text-right whitespace-nowrap">
+                    <button className="btn btn-ghost btn-sm" onClick={() => setDialog({ label })}>
                       <Pencil className="size-4" /> 編輯
                     </button>
-                    <button className="btn btn-ghost px-2 py-1 text-xs" aria-label={`刪除 ${label.name}`} onClick={() => setRemoving(label)}>
+                    <button className="btn btn-ghost btn-sm" aria-label={`刪除 ${label.name}`} onClick={() => remove(label)}>
                       <Trash2 className="size-4" />
                     </button>
                   </td>
@@ -309,25 +308,7 @@ export function Labels() {
           void reload();
         }}
       />
-      <Dialog
-        open={removing !== null}
-        title={`刪除標籤「${removing?.name ?? ""}」？`}
-        onClose={() => setRemoving(null)}
-        footer={
-          <>
-            <button className="btn btn-secondary" onClick={() => setRemoving(null)}>
-              取消
-            </button>
-            <button className="btn btn-danger" disabled={busy} onClick={() => void remove()}>
-              {busy && <Spinner />} 刪除
-            </button>
-          </>
-        }
-      >
-        <p className="text-sm text-zinc-600 dark:text-zinc-300">
-          {num(removing?.people ?? 0)} 個人身上的這個標籤會一起拿掉；訪客的瀏覽紀錄不受影響。還有分群用到它的話要先改掉分群。
-        </p>
-      </Dialog>
+      {confirmation}
     </PageBody>
   );
 }

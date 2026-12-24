@@ -1,11 +1,9 @@
 //! 收追蹤資料的公開網址：`POST /collect`。不用登入，別的網站的瀏覽器會直接送過來。
 //! 追蹤程式碼在 `/t.js`。
 
-use std::net::SocketAddr;
-
 use axum::{
     body::to_bytes,
-    extract::{ConnectInfo, Request, State},
+    extract::{Request, State},
     http::{header, HeaderMap, HeaderValue, StatusCode},
     response::{IntoResponse, Response},
     Json,
@@ -16,7 +14,7 @@ use crate::{
     config::origin_of,
     db,
     error::AppError,
-    ingest::{self, truncate, Payload},
+    ingest::{self, truncate, Payload, Rejected},
     policy::CollectionPolicy,
     routes::sites::parse_list,
     state::AppState,
@@ -66,27 +64,6 @@ pub async fn preflight() -> Response {
     )
 }
 
-/// 訪客的 IP，只用來限制流量，不會存起來。前面有反向代理時（`CDP_TRUST_PROXY`）
-/// 看 `X-Forwarded-For` 的最後一個，也就是代理自己加上去的那個；前面幾個是對方可以亂填的。
-fn client_ip(state: &AppState, req: &Request) -> String {
-    if state.config.trust_proxy {
-        let forwarded = req
-            .headers()
-            .get("x-forwarded-for")
-            .and_then(|v| v.to_str().ok())
-            .and_then(|v| v.rsplit(',').next())
-            .map(str::trim)
-            .filter(|ip| !ip.is_empty());
-        if let Some(ip) = forwarded {
-            return truncate(ip, 60);
-        }
-    }
-    req.extensions()
-        .get::<ConnectInfo<SocketAddr>>()
-        .map(|info| info.0.ip().to_string())
-        .unwrap_or_default()
-}
-
 fn header_text(headers: &HeaderMap, name: header::HeaderName, max: usize) -> String {
     headers
         .get(name)
@@ -99,10 +76,20 @@ fn failure(status: StatusCode, message: &str) -> Response {
     with_cors((status, Json(json!({ "error": message }))).into_response())
 }
 
+/// 收下了：全部都收是 204；有些欄位沒收是 200，內容說明是哪些、為什麼。
+fn accepted(rejected: &[Rejected]) -> Response {
+    if rejected.is_empty() {
+        return with_cors(StatusCode::NO_CONTENT.into_response());
+    }
+    with_cors(Json(json!({ "rejected": rejected })).into_response())
+}
+
 pub async fn collect(State(state): State<AppState>, req: Request) -> Result<Response, AppError> {
     let headers = req.headers().clone();
-    let ip = client_ip(&state, &req);
-    if !state.collects.allow(&ip) {
+    // 訪客的位址只用來限制流量，不會存起來
+    let peer = access_kit::socket_peer(req.extensions());
+    let client = state.config.clients.resolve(&headers, peer);
+    if !state.collects.allow(&client.rate_key()) {
         return Ok(failure(StatusCode::TOO_MANY_REQUESTS, "送得太頻繁了"));
     }
     let Ok(body) = to_bytes(req.into_body(), MAX_BODY_BYTES).await else {
@@ -175,30 +162,27 @@ pub async fn collect(State(state): State<AppState>, req: Request) -> Result<Resp
     }
     let user_agent = header_text(&headers, header::USER_AGENT, 400);
     if let Some(token) = test_token {
-        let receipt = json!({"site_id":site_id,"origin":header_text(&headers,header::ORIGIN,500),"events":batch.events,"identity":batch.identify.as_ref().map(|who|json!({"user_id":who.user_id,"email":who.email,"verified":who.verified})),"consent_checked":policy.consent_required,"bot":ingest::is_bot(&user_agent),"analytics_written":false});
+        let receipt = json!({"site_id":site_id,"origin":header_text(&headers,header::ORIGIN,500),"events":batch.events,"identity":batch.identify.as_ref().map(|who|json!({"user_id":who.user_id,"email":who.email,"verified":who.verified})),"rejected":batch.rejected,"consent_checked":policy.consent_required,"bot":ingest::is_bot(&user_agent),"analytics_written":false});
         if !super::collection::store_receipt(&state, site_id, &token, receipt).await? {
             return Ok(failure(
                 StatusCode::FORBIDDEN,
                 "安裝測試已過期或不屬於這個網站",
             ));
         }
-        return Ok(with_cors(StatusCode::NO_CONTENT.into_response()));
+        return Ok(accepted(&batch.rejected));
     }
+    let mut response = accepted(&batch.rejected);
     // 爬蟲：照樣回成功，但不存
     if !ingest::is_bot(&user_agent) {
         let stored = ingest::store(&state.db, site_id, &batch, &user_agent, &db::now()).await?;
         if let Some(status) = stored.identity_status {
-            return Ok(with_cors(
-                (
-                    StatusCode::NO_CONTENT,
-                    [
-                        ("x-cdp-identity", status),
-                        ("access-control-expose-headers", "x-cdp-identity"),
-                    ],
-                )
-                    .into_response(),
-            ));
+            let headers = response.headers_mut();
+            headers.insert("x-cdp-identity", HeaderValue::from_static(status));
+            headers.insert(
+                header::ACCESS_CONTROL_EXPOSE_HEADERS,
+                HeaderValue::from_static("x-cdp-identity"),
+            );
         }
     }
-    Ok(with_cors(StatusCode::NO_CONTENT.into_response()))
+    Ok(response)
 }

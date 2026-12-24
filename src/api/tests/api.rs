@@ -32,6 +32,11 @@ impl TestApp {
     }
 
     async fn with_rate_limit(rate_limit: u32) -> Self {
+        // 內建的 nginx 算一層代理
+        Self::behind_proxies(rate_limit, 1).await
+    }
+
+    async fn behind_proxies(rate_limit: u32, proxies: usize) -> Self {
         let dir = TempDir::new().unwrap();
         let config = Config {
             bind: "127.0.0.1:0".into(),
@@ -40,7 +45,7 @@ impl TestApp {
             public_url: Some("https://cdp.example.com".into()),
             public_origin: Some("https://cdp.example.com".into()),
             cookie_secure: false,
-            trust_proxy: true,
+            clients: access_kit::ClientResolver::new(proxies).unwrap(),
             rate_limit,
             retention_days: 0,
         };
@@ -186,6 +191,23 @@ impl TestApp {
         )
     }
 
+    /// 從 `peer` 連進來、帶著 `forwarded` 這個 X-Forwarded-For 的 POST，回傳狀態碼。
+    async fn post_from(
+        &self,
+        peer: &str,
+        forwarded: &str,
+        session: Option<&Session>,
+        path: &str,
+        body: &Value,
+    ) -> StatusCode {
+        let mut req = request_from(peer, forwarded, path, body);
+        if let Some(Session(cookie)) = session {
+            req.headers_mut()
+                .insert(header::COOKIE, cookie.parse().unwrap());
+        }
+        self.send(req).await.0
+    }
+
     async fn collect(&self, body: Value) {
         let (status, error) = self.collect_as(&body, CHROME, None).await;
         assert_eq!(status, StatusCode::NO_CONTENT, "{error}");
@@ -212,6 +234,18 @@ impl TestApp {
         ingest::store(&self.state.db, site_id, &batch, CHROME, &at)
             .await
             .unwrap();
+    }
+}
+
+/// 一個網站的標籤全部從事件重算一次；用來對照平常累計出來的次數。
+async fn recompute_labels(conn: &mut sqlx::SqliteConnection, site_id: i64) {
+    let ids: Vec<i64> = sqlx::query_scalar("SELECT id FROM labels WHERE site_id = ?")
+        .bind(site_id)
+        .fetch_all(&mut *conn)
+        .await
+        .unwrap();
+    for id in ids {
+        lite_cdp::labels::recompute(&mut *conn, id).await.unwrap();
     }
 }
 
@@ -745,6 +779,111 @@ async fn tracking_is_rate_limited_per_address() {
     let (status, error) = t.collect_as(&body, CHROME, None).await;
     assert_eq!(status, StatusCode::TOO_MANY_REQUESTS, "{error}");
     assert_eq!(t.count("events").await, 3);
+}
+
+const NGINX: &str = "172.18.0.5:41000";
+
+fn request_from(peer: &str, forwarded: &str, path: &str, body: &Value) -> Request<Body> {
+    let peer: std::net::SocketAddr = peer.parse().unwrap();
+    Request::builder()
+        .method(Method::POST)
+        .uri(path)
+        .extension(axum::extract::ConnectInfo(peer))
+        .header(header::CONTENT_TYPE, "application/json")
+        .header(header::USER_AGENT, CHROME)
+        .header("x-forwarded-for", forwarded)
+        .body(Body::from(body.to_string()))
+        .unwrap()
+}
+
+#[tokio::test]
+async fn visitors_behind_the_proxy_have_their_own_tracking_limit() {
+    let t = TestApp::with_rate_limit(2).await;
+    let admin = t.admin().await;
+    let (_, key) = t.site(&admin, json!({ "name": "官網" })).await;
+    let body = batch(&key, "anon-00000001", vec![view("/")]);
+    let send = |forwarded: &'static str| t.post_from(NGINX, forwarded, None, "/collect", &body);
+
+    for _ in 0..2 {
+        assert_eq!(send("203.0.113.9").await, StatusCode::NO_CONTENT);
+    }
+    // 訪客自己填的位址會留在左邊；代理加上去的最後一個才算數
+    for forged in ["1.1.1.1, 203.0.113.9", "198.51.100.7, 203.0.113.9"] {
+        assert_eq!(send(forged).await, StatusCode::TOO_MANY_REQUESTS);
+    }
+    assert_eq!(send("198.51.100.7").await, StatusCode::NO_CONTENT);
+}
+
+#[tokio::test]
+async fn forwarded_addresses_are_ignored_without_a_proxy() {
+    let t = TestApp::behind_proxies(1, 0).await;
+    let admin = t.admin().await;
+    let (_, key) = t.site(&admin, json!({ "name": "官網" })).await;
+    let body = batch(&key, "anon-00000001", vec![view("/")]);
+    let send = |peer: &'static str, forwarded: &'static str| {
+        t.post_from(peer, forwarded, None, "/collect", &body)
+    };
+    assert_eq!(
+        send("203.0.113.9:1000", "1.1.1.1").await,
+        StatusCode::NO_CONTENT
+    );
+    assert_eq!(
+        send("203.0.113.9:1001", "2.2.2.2").await,
+        StatusCode::TOO_MANY_REQUESTS
+    );
+    assert_eq!(
+        send("198.51.100.7:1000", "1.1.1.1").await,
+        StatusCode::NO_CONTENT
+    );
+}
+
+#[tokio::test]
+async fn password_guesses_are_limited_per_client_and_cannot_lock_out_the_owner() {
+    let t = TestApp::new().await;
+    t.admin().await;
+    let wrong = json!({ "username": "admin", "password": "wrong password" });
+    // 同時送也一樣：先記次數才算雜湊，每次換一個假的位址也沒有用
+    let mut guesses = tokio::task::JoinSet::new();
+    for n in 0..12 {
+        let forged = format!("10.0.0.{n}, 203.0.113.9");
+        let req = request_from(NGINX, &forged, "/api/auth/login", &wrong);
+        let router = t.router.clone();
+        guesses.spawn(async move { router.oneshot(req).await.unwrap().status() });
+    }
+    let results = guesses.join_all().await;
+    let count = |status| results.iter().filter(|s| **s == status).count();
+    assert_eq!(count(StatusCode::UNAUTHORIZED), 5);
+    assert_eq!(count(StatusCode::TOO_MANY_REQUESTS), 7);
+
+    // 猜的人被擋住，知道密碼的人從自己的位址還是進得去
+    let right = json!({ "username": "admin", "password": PASSWORD });
+    let login = |from: &'static str| t.post_from(NGINX, from, None, "/api/auth/login", &right);
+    assert_eq!(login("203.0.113.9").await, StatusCode::TOO_MANY_REQUESTS);
+    assert_eq!(login("198.51.100.7").await, StatusCode::OK);
+}
+
+#[tokio::test]
+async fn guessing_the_current_password_is_limited_too() {
+    let t = TestApp::new().await;
+    let admin = t.admin().await;
+    let change = |current: &'static str| {
+        let body = json!({ "current_password": current, "new_password": "another password" });
+        let (t, admin) = (&t, &admin);
+        async move {
+            t.post_from(
+                NGINX,
+                "203.0.113.9",
+                Some(admin),
+                "/api/auth/password",
+                &body,
+            )
+            .await
+        }
+    };
+    for _ in 0..5 {
+        assert_eq!(change("wrong password").await, StatusCode::BAD_REQUEST);
+    }
+    assert_eq!(change(PASSWORD).await, StatusCode::TOO_MANY_REQUESTS);
 }
 
 #[tokio::test]
@@ -1866,9 +2005,7 @@ async fn demo_data_fills_an_empty_database_once() {
             .unwrap();
     let mut conn = t.state.db.acquire().await.unwrap();
     for site_id in [1, 2] {
-        lite_cdp::labels::recompute_site(&mut conn, site_id)
-            .await
-            .unwrap();
+        recompute_labels(&mut conn, site_id).await;
     }
     drop(conn);
     let after: Vec<(i64, i64, i64)> =
@@ -1901,6 +2038,7 @@ async fn meta_and_unknown_api_paths() {
     assert_eq!(status, StatusCode::OK);
     assert_eq!(meta["public_url"], "https://cdp.example.com");
     assert_eq!(meta["retention_days"], 0);
+    assert_eq!(meta["export_limit"], 50_000);
     let (status, body) = t.call(None, Method::GET, "/api/health", None).await;
     assert_eq!((status, body), (StatusCode::OK, json!("ok")));
     let (status, body) = t.call(None, Method::GET, "/api/nope", None).await;
@@ -2369,4 +2507,541 @@ async fn timestamped_legacy_identity_cannot_overwrite_a_newer_claim() {
             .unwrap();
     assert_eq!(current, "B");
     assert_eq!(t.count("people").await, 1);
+}
+
+#[tokio::test]
+async fn static_files_are_cached_by_kind_and_compressed() {
+    let app = TestApp::new().await;
+    let web = app.state.config.static_dir.clone();
+    std::fs::create_dir_all(web.join("assets")).unwrap();
+    std::fs::write(web.join("index.html"), "<div id=\"root\"></div>").unwrap();
+    let script = format!("console.log({:?});", "x".repeat(2000));
+    std::fs::write(web.join("assets/app-3f9a1c.js"), &script).unwrap();
+
+    let get = |path: &'static str, gzip: bool| {
+        let mut req = Request::builder().uri(path);
+        if gzip {
+            req = req.header(header::ACCEPT_ENCODING, "gzip");
+        }
+        app.send(req.body(Body::empty()).unwrap())
+    };
+
+    // 帶雜湊的檔案：長期快取
+    let (status, headers, body) = get("/assets/app-3f9a1c.js", false).await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(
+        headers[header::CACHE_CONTROL],
+        "public, max-age=31536000, immutable"
+    );
+    assert_eq!(body, script.as_bytes());
+
+    // 升級後舊檔名不存在：要回 404，不能回 index.html，也不能被長期快取
+    let (status, headers, _) = get("/assets/app-000000.js", false).await;
+    assert_eq!(status, StatusCode::NOT_FOUND);
+    assert!(!headers.contains_key(header::CACHE_CONTROL));
+
+    // index.html（包含前端路由的網址）每次都要重新確認
+    for path in ["/", "/s/1/people"] {
+        let (status, headers, body) = get(path, false).await;
+        assert_eq!(status, StatusCode::OK, "{path}");
+        assert_eq!(headers[header::CACHE_CONTROL], "no-cache", "{path}");
+        assert!(String::from_utf8_lossy(&body).contains("id=\"root\""));
+    }
+
+    // 瀏覽器說它收 gzip 才壓
+    let (_, headers, body) = get("/assets/app-3f9a1c.js", true).await;
+    assert_eq!(headers[header::CONTENT_ENCODING], "gzip");
+    assert!(body.len() < script.len() / 4);
+    let (_, headers, _) = get("/assets/app-3f9a1c.js", false).await;
+    assert!(!headers.contains_key(header::CONTENT_ENCODING));
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn concurrent_collects_all_succeed() {
+    let app = TestApp::new().await;
+    let admin = app.admin().await;
+    let (_, key) = app.site(&admin, json!({ "name": "並行" })).await;
+
+    let mut tasks = tokio::task::JoinSet::new();
+    for n in 0..24 {
+        let router = app.router.clone();
+        let body = json!({ "key": key, "anon_id": format!("visitor-{n}"), "events": [view("/")] });
+        tasks.spawn(async move {
+            let req = Request::builder()
+                .method(Method::POST)
+                .uri("/collect")
+                .header(header::CONTENT_TYPE, "text/plain;charset=UTF-8")
+                .header(header::USER_AGENT, CHROME)
+                .header("x-forwarded-for", "203.0.113.9")
+                .body(Body::from(body.to_string()))
+                .unwrap();
+            router.oneshot(req).await.unwrap().status()
+        });
+    }
+    while let Some(status) = tasks.join_next().await {
+        assert_eq!(status.unwrap(), StatusCode::NO_CONTENT);
+    }
+    assert_eq!(app.count("events").await, 24);
+}
+
+#[tokio::test]
+async fn identity_and_dedupe_lookups_use_their_partial_indexes() {
+    // 這三句和 ingest.rs 裡的查詢同形：值是綁定參數時，要多寫一次索引的條件 SQLite 才會用部分索引。
+    let app = TestApp::new().await;
+    for (sql, index) in [
+        (
+            "SELECT id FROM people WHERE site_id=? AND user_id=? AND user_id != ''",
+            "people_user_id",
+        ),
+        (
+            "SELECT id FROM people WHERE site_id=? AND email=? AND email != '' AND user_id=''",
+            "people_legacy_email",
+        ),
+        (
+            "SELECT 1 FROM events WHERE site_id=? AND event_id=? AND event_id != ''",
+            "events_deduplicate",
+        ),
+    ] {
+        let plan: Vec<(i64, i64, i64, String)> =
+            sqlx::query_as(&format!("EXPLAIN QUERY PLAN {sql}"))
+                .bind(1)
+                .bind("x")
+                .fetch_all(&app.state.db)
+                .await
+                .unwrap();
+        assert!(plan.iter().any(|row| row.3.contains(index)), "{plan:?}");
+    }
+}
+
+/// 送一包資料，回傳狀態碼、`X-CDP-Identity` 和內容。
+async fn deliver(t: &TestApp, body: &Value) -> (StatusCode, Option<String>, Value) {
+    let req = Request::builder()
+        .method(Method::POST)
+        .uri("/collect")
+        .header(header::USER_AGENT, CHROME)
+        .body(Body::from(body.to_string()))
+        .unwrap();
+    let (status, headers, bytes) = t.send(req).await;
+    (
+        status,
+        headers
+            .get("x-cdp-identity")
+            .map(|v| v.to_str().unwrap().to_owned()),
+        serde_json::from_slice(&bytes).unwrap_or(Value::Null),
+    )
+}
+
+/// 每個自訂事件算在誰身上。
+async fn owners(t: &TestApp) -> Vec<(String, String)> {
+    sqlx::query_as(
+        "SELECT e.name, p.user_id || p.email FROM events e JOIN people p ON p.id = e.person_id
+         WHERE e.type = 'custom' ORDER BY e.name",
+    )
+    .fetch_all(&t.state.db)
+    .await
+    .unwrap()
+}
+
+fn pairs(items: &[(&str, &str)]) -> Vec<(String, String)> {
+    items
+        .iter()
+        .map(|(a, b)| (a.to_string(), b.to_string()))
+        .collect()
+}
+
+#[tokio::test]
+async fn an_older_page_of_the_same_member_is_not_stale() {
+    let t = TestApp::new().await;
+    let admin = t.admin().await;
+    let (_, key) = t.site(&admin, json!({"name":"two tabs"})).await;
+    let claim = |user: &str, revision: i64, name: &str| {
+        let mut body = batch(&key, "shared-browser", vec![custom(name)]);
+        body["identify"] = json!({"user_id":user,"revision":revision,
+            "mutation_id":format!("mutation-{revision}"),"name":format!("name-{revision}")});
+        body
+    };
+    let later = |user: Option<&str>, revision: i64, name: &str| {
+        let mut body = batch(&key, "shared-browser", vec![custom(name)]);
+        body["identity_context"] =
+            json!({"revision":revision,"mutation_id":format!("mutation-{revision}")});
+        if let Some(user) = user {
+            body["identity_context"]["user_id"] = json!(user);
+        }
+        body
+    };
+    // 兩個分頁都是 A：版本 200 先到，版本 100 後到
+    for (body, expected) in [
+        (claim("A", 200, "1-newer"), "applied"),
+        (claim("A", 100, "2-older"), "replayed"),
+        (later(Some("A"), 100, "3-older-context"), "current"),
+        (later(Some("A"), 200, "4-newer-context"), "current"),
+        // 沒說主體的舊版本無從判斷，照舊不收
+        (later(None, 100, "x-no-subject"), "stale"),
+        // 換成 B：A 的頁面不能算到 B 身上，不論是哪一種封包
+        (claim("B", 300, "5-switched"), "applied"),
+        (later(Some("A"), 200, "x-context-after-switch"), "stale"),
+        (claim("A", 250, "x-claim-after-switch"), "stale"),
+        // 又換回 A：A 的舊頁面是 A 的，B 的不是
+        (claim("A", 400, "6-back"), "applied"),
+        (later(Some("A"), 100, "7-older-context"), "current"),
+        (later(Some("B"), 300, "x-b-after-switch"), "stale"),
+    ] {
+        let (status, identity, _) = deliver(&t, &body).await;
+        assert_eq!(status, StatusCode::NO_CONTENT);
+        assert_eq!(identity.as_deref(), Some(expected), "{body}");
+    }
+    assert_eq!(
+        owners(&t).await,
+        pairs(&[
+            ("1-newer", "A"),
+            ("2-older", "A"),
+            ("3-older-context", "A"),
+            ("4-newer-context", "A"),
+            ("5-switched", "B"),
+            ("6-back", "A"),
+            ("7-older-context", "A"),
+        ])
+    );
+    // 晚到的舊主張不會蓋掉比較新的個人資料
+    let name: String = sqlx::query_scalar("SELECT name FROM people WHERE user_id = 'A'")
+        .fetch_one(&t.state.db)
+        .await
+        .unwrap();
+    assert_eq!(name, "name-400");
+}
+
+#[tokio::test]
+async fn an_email_subject_never_matches_a_member_with_a_user_id() {
+    let t = TestApp::new().await;
+    let admin = t.admin().await;
+    let (_, key) = t.site(&admin, json!({"name":"shared mailbox"})).await;
+    let claim = |who: Value, revision: i64| {
+        let mut body = identify(&key, "shared-browser", who);
+        body["identify"]["revision"] = json!(revision);
+        body["identify"]["mutation_id"] = json!(format!("mutation-{revision}"));
+        body
+    };
+    let later = |name: &str| {
+        let mut body = batch(&key, "shared-browser", vec![custom(name)]);
+        body["identity_context"] =
+            json!({"revision":100,"mutation_id":"mutation-100","email":"Family@Example.com"});
+        body
+    };
+    t.collect(claim(json!({"email":"family@example.com"}), 100))
+        .await;
+    t.collect(claim(json!({"email":"family@example.com"}), 200))
+        .await;
+    assert_eq!(
+        deliver(&t, &later("same-mailbox")).await.1.as_deref(),
+        Some("current")
+    );
+    t.collect(claim(
+        json!({"user_id":"B","email":"family@example.com"}),
+        300,
+    ))
+    .await;
+    assert_eq!(
+        deliver(&t, &later("after-switch")).await.1.as_deref(),
+        Some("stale")
+    );
+    assert_eq!(owners(&t).await.len(), 1);
+}
+
+#[tokio::test]
+async fn valid_events_survive_an_invalid_neighbour_and_the_rest_are_reported() {
+    let t = TestApp::new().await;
+    let admin = t.admin().await;
+    let (site_id, key) = t.site(&admin, json!({"name":"partial"})).await;
+    let mut old = custom("too-old");
+    old["happened_at"] = json!(db::format_time(Utc::now() - Duration::days(8)));
+    let mut body = batch(
+        &key,
+        "partial-browser",
+        vec![
+            view("/pricing"),
+            json!({"type":"click","name":"\u{a0}","url":"https://www.example.com/"}),
+            old,
+            json!({"type":"custom","name":42}),
+            custom("kept"),
+        ],
+    );
+    body["identify"] = json!({"user_id":"member-1","email":"not-an-email","name":"Amy"});
+    let (status, identity, answer) = deliver(&t, &body).await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(identity.as_deref(), Some("applied"));
+    let fields: Vec<&str> = answer["rejected"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|item| {
+            assert!(!item["error"].as_str().unwrap().is_empty());
+            item["field"].as_str().unwrap()
+        })
+        .collect();
+    assert_eq!(
+        fields,
+        ["events[1]", "events[2]", "events[3]", "identify.email"]
+    );
+    assert_eq!(owners(&t).await, pairs(&[("kept", "member-1")]));
+    let people = t.get(&admin, &format!("/api/sites/{site_id}/people")).await;
+    assert_eq!(people["items"][0]["name"], "Amy");
+    assert_eq!(people["items"][0]["email"], "");
+    assert_eq!(people["items"][0]["pageviews"], 1);
+
+    // 上限照算：讀不懂的也算一個
+    let mut many = vec![json!("junk"); 50];
+    many.push(view("/"));
+    let (status, _, _) = deliver(&t, &batch(&key, "partial-browser", many)).await;
+    assert_eq!(status, StatusCode::BAD_REQUEST);
+}
+
+#[tokio::test]
+async fn events_with_an_unusable_identity_are_never_credited_to_the_member_on_the_device() {
+    let t = TestApp::new().await;
+    let admin = t.admin().await;
+    let (_, key) = t.site(&admin, json!({"name":"unusable"})).await;
+    let claim = |name: &str, who: Value| {
+        let mut body = batch(&key, "unusable-browser", vec![custom(name)]);
+        body["identify"] = who;
+        body
+    };
+    // 還沒有人登入過：事件照收，還是匿名
+    let bad = json!({"email":"not-an-email"});
+    let (status, _, _) = deliver(&t, &claim("anonymous", bad.clone())).await;
+    assert_eq!(status, StatusCode::OK);
+    t.collect(claim("signed-in", json!({"user_id":"A"}))).await;
+    for (name, who) in [
+        ("x-email", bad),
+        (
+            "x-user-id",
+            json!({"user_id":"B".repeat(200),"email":"b@example.com","name":"B"}),
+        ),
+    ] {
+        let (_, identity, _) = deliver(&t, &claim(name, who)).await;
+        assert_eq!(identity.as_deref(), Some("stale"));
+    }
+    assert_eq!(
+        owners(&t).await,
+        pairs(&[("anonymous", "A"), ("signed-in", "A")])
+    );
+    assert_eq!(t.count("people").await, 1);
+}
+
+#[tokio::test]
+async fn a_wrong_device_clock_is_corrected_from_the_time_of_sending() {
+    let t = TestApp::new().await;
+    let admin = t.admin().await;
+    let (_, key) = t.site(&admin, json!({"name":"skew"})).await;
+    let at = |time: chrono::DateTime<Utc>| json!(db::format_time(time));
+    let device = Utc::now() + Duration::days(400);
+    let mut fresh = custom("fresh");
+    fresh["happened_at"] = at(device - Duration::minutes(2));
+    // 校正之後仍然超過 7 天的還是不收
+    let mut old = custom("old");
+    old["happened_at"] = at(device - Duration::days(8));
+    let mut body = batch(&key, "skewed-browser", vec![fresh, old]);
+    body["sent_at"] = at(device);
+    let (status, _, answer) = deliver(&t, &body).await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(answer["rejected"][0]["field"], "events[1]");
+    let stored: String = sqlx::query_scalar("SELECT happened_at FROM events")
+        .fetch_one(&t.state.db)
+        .await
+        .unwrap();
+    let age = Utc::now()
+        - chrono::DateTime::parse_from_rfc3339(&stored)
+            .unwrap()
+            .to_utc();
+    assert!(
+        (Duration::seconds(110)..Duration::seconds(150)).contains(&age),
+        "{stored}"
+    );
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn retention_works_in_small_batches_while_events_keep_arriving() {
+    let t = TestApp::new().await;
+    let admin = t.admin().await;
+    let (site_id, key) = t.site(&admin, json!({"name":"retention"})).await;
+    for (name, kind, value) in [
+        ("定價", "path_prefix", "/pricing"),
+        ("加入購物車", "event", "add_to_cart"),
+    ] {
+        t.ok(
+            &admin,
+            Method::POST,
+            &format!("/api/sites/{site_id}/labels"),
+            json!({"name":name,"rules":[{"kind":kind,"value":value}]}),
+        )
+        .await;
+    }
+    for n in 0..3 {
+        t.collect(batch(
+            &key,
+            &format!("visitor-{n}"),
+            vec![view("/pricing"), custom("add_to_cart"), view("/")],
+        ))
+        .await;
+    }
+    // 每個人多 2,000 筆一年前的事件，次數照規則重算好
+    let old = db::format_time(Utc::now() - Duration::days(365));
+    sqlx::query(
+        "WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 2000)
+         INSERT INTO events (site_id, person_id, type, name, url, path, created_at)
+         SELECT p.site_id, p.id, CASE i % 3 WHEN 0 THEN 'custom' ELSE 'pageview' END,
+                CASE i % 3 WHEN 0 THEN 'add_to_cart' ELSE '' END, 'https://www.example.com/',
+                CASE i % 2 WHEN 0 THEN '/pricing' ELSE '/' END, ? FROM n, people p",
+    )
+    .bind(&old)
+    .execute(&t.state.db)
+    .await
+    .unwrap();
+    sqlx::query(
+        "UPDATE people SET pageviews =
+            (SELECT COUNT(*) FROM events e WHERE e.person_id = people.id AND e.type = 'pageview')",
+    )
+    .execute(&t.state.db)
+    .await
+    .unwrap();
+    let mut conn = t.state.db.acquire().await.unwrap();
+    recompute_labels(&mut conn, site_id).await;
+    drop(conn);
+
+    let pool = t.state.db.clone();
+    let purge = tokio::spawn(async move { retention::purge(&pool, 90).await });
+    let mut seen = std::collections::BTreeSet::new();
+    let mut sent = 0;
+    while !purge.is_finished() {
+        t.collect(batch(&key, "visitor-0", vec![view("/pricing")]))
+            .await;
+        sent += 1;
+        let left: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM events WHERE created_at = ?")
+            .bind(&old)
+            .fetch_one(&t.state.db)
+            .await
+            .unwrap();
+        seen.insert(left);
+        // 途中任何時候，累計的數字都和事件一致
+        let drift: i64 = sqlx::query_scalar(
+            "SELECT COUNT(*) FROM people p WHERE p.pageviews !=
+                (SELECT COUNT(*) FROM events e WHERE e.person_id = p.id AND e.type = 'pageview')",
+        )
+        .fetch_one(&t.state.db)
+        .await
+        .unwrap();
+        assert_eq!(drift, 0);
+    }
+    assert_eq!(purge.await.unwrap().unwrap(), 6000);
+    // 看得到刪到一半的樣子，表示不是一個交易從頭鎖到尾
+    assert!(seen.iter().any(|left| (1..6000).contains(left)), "{seen:?}");
+    assert_eq!(t.count("events").await, 9 + sent);
+
+    let hits = "SELECT person_id, label_id, hits FROM person_labels ORDER BY 1, 2";
+    let before: Vec<(i64, i64, i64)> = sqlx::query_as(hits).fetch_all(&t.state.db).await.unwrap();
+    let mut conn = t.state.db.acquire().await.unwrap();
+    recompute_labels(&mut conn, site_id).await;
+    drop(conn);
+    let after: Vec<(i64, i64, i64)> = sqlx::query_as(hits).fetch_all(&t.state.db).await.unwrap();
+    assert_eq!(before, after);
+}
+
+#[tokio::test]
+async fn exports_name_members_by_user_id_and_defuse_formulas_in_it() {
+    let t = TestApp::new().await;
+    let admin = t.admin().await;
+    let (site_id, key) = t.site(&admin, json!({"name":"export"})).await;
+    for (browser, user) in [("browser-one", "member-42"), ("browser-two", "=1+1")] {
+        t.collect(identify(&key, browser, json!({"user_id":user})))
+            .await;
+    }
+    let req = Request::builder()
+        .uri(format!("/api/sites/{site_id}/people/export"))
+        .header(header::COOKIE, &admin.0)
+        .body(Body::empty())
+        .unwrap();
+    let (_, _, bytes) = t.send(req).await;
+    let mut csv = csv::Reader::from_reader(&bytes[3..]);
+    let column = csv
+        .headers()
+        .unwrap()
+        .iter()
+        .position(|name| name == "user_id")
+        .unwrap();
+    let mut ids: Vec<String> = csv
+        .records()
+        .map(|row| row.unwrap()[column].to_owned())
+        .collect();
+    ids.sort();
+    assert_eq!(ids, ["'=1+1", "member-42"]);
+}
+
+#[tokio::test]
+async fn a_site_and_its_members_are_saved_together_or_not_at_all() {
+    let t = TestApp::new().await;
+    let admin = t.admin().await;
+    let bad = json!({"name":"half","member_ids":[999]});
+    for _ in 0..2 {
+        // 重試還是同一個錯誤，不會變成「已經有同名的網站」
+        let (status, _) = t
+            .call(Some(&admin), Method::POST, "/api/sites", Some(bad.clone()))
+            .await;
+        assert_eq!(status, StatusCode::BAD_REQUEST);
+    }
+    assert_eq!(t.count("sites").await, 0);
+    let (id, _) = t.site(&admin, json!({"name":"whole"})).await;
+    let path = format!("/api/sites/{id}");
+    let (status, _) = t
+        .call(
+            Some(&admin),
+            Method::PATCH,
+            &path,
+            Some(json!({"name":"renamed","member_ids":[999]})),
+        )
+        .await;
+    assert_eq!(status, StatusCode::BAD_REQUEST);
+    assert_eq!(t.get(&admin, &path).await["name"], "whole");
+}
+
+#[tokio::test]
+async fn saving_site_members_keeps_accounts_that_are_disabled() {
+    let t = TestApp::new().await;
+    let admin = t.admin().await;
+    let (amy_id, _) = t.member(&admin, "amy").await;
+    let (ben_id, _) = t.member(&admin, "ben").await;
+    let (site_id, _) = t
+        .site(
+            &admin,
+            json!({ "name": "官網", "member_ids": [amy_id, ben_id] }),
+        )
+        .await;
+    let site = format!("/api/sites/{site_id}");
+    let amy = format!("/api/users/{amy_id}");
+    t.ok(&admin, Method::PATCH, &amy, json!({ "disabled": true }))
+        .await;
+
+    let listed = t.get(&admin, &site).await["members"].clone();
+    assert_eq!(listed.as_array().unwrap().len(), 1);
+    // 明確列出停用的人也可以，不會撞到留著的那一筆
+    t.ok(
+        &admin,
+        Method::PATCH,
+        &site,
+        json!({ "member_ids": [amy_id] }),
+    )
+    .await;
+    // 停用的人不在成員清單上，畫面送回來的名單也就沒有她
+    t.ok(&admin, Method::PATCH, &site, json!({ "member_ids": [] }))
+        .await;
+    t.ok(&admin, Method::PATCH, &amy, json!({ "disabled": false }))
+        .await;
+
+    let members = t.get(&admin, &site).await["members"].clone();
+    let ids: Vec<i64> = members
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|m| m["id"].as_i64().unwrap())
+        .collect();
+    // 沒停用的 ben 照名單拿掉，amy 重新啟用之後還在
+    assert_eq!(ids, [amy_id]);
 }

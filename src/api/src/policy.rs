@@ -101,12 +101,16 @@ impl CollectionPolicy {
         url.to_string()
     }
     pub fn apply(&self, payload: &mut Payload) {
-        payload.events.retain(|e| match e.kind.as_str() {
-            "click" => self.auto_click,
-            "scroll" => self.auto_scroll,
+        payload.events.retain(|sent| match &sent.event {
+            Ok(event) if event.kind == "click" => self.auto_click,
+            Ok(event) if event.kind == "scroll" => self.auto_scroll,
             _ => true,
         });
-        for event in &mut payload.events {
+        for event in payload
+            .events
+            .iter_mut()
+            .filter_map(|sent| sent.event.as_mut().ok())
+        {
             if let Some(url) = &event.url {
                 event.url = Some(self.url(url, "full"));
             }

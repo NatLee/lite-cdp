@@ -8,7 +8,7 @@ import { ProviderButtons } from "./ProviderButtons";
 import { safeAuthorizeNext, providerErrorMessage } from "./navigation";
 
 const summary = {days:7,from:"2026-11-21",to:"2026-11-27",timezone:"UTC",attempts:0,successes:0,failures:0,pending:0};
-const providers = {items:[{provider:"github",name:"GitHub",enabled:false,login_start_url:"/oauth/login/github",disabled_reason:"GitHub 尚未設定 client"},{provider:"google",name:"Google",enabled:false,login_start_url:"/oauth/login/google",disabled_reason:"Google 尚未設定 client"}]};
+const providers = {items:[{provider:"github",name:"GitHub",enabled:false,login_start_url:"/oauth/login/github",disabled_code:"provider_not_configured",disabled_reason:"Provider credentials are not configured"},{provider:"google",name:"Google",enabled:false,login_start_url:"/oauth/login/google",disabled_code:"provider_not_configured",disabled_reason:"Provider credentials are not configured"}]};
 function routes() {
  return {
   "GET /access/providers":()=>providers,
@@ -23,7 +23,7 @@ test("unconfigured providers explain their disabled state instead of pretending 
  fakeApi(routes());render(<ProviderButtons />);
  expect(await screen.findByRole("button",{name:"使用 GitHub 登入"})).toBeDisabled();
  expect(screen.getByRole("button",{name:"使用 Google 登入"})).toBeDisabled();
- expect(screen.getByText("GitHub 尚未設定 client")).toBeInTheDocument();
+ expect(screen.getAllByText("部署端尚未設定此登入供應商")).toHaveLength(2);
 });
 
 test("new key sends explicit audiences; its raw value disappears when dismissed", async()=>{
@@ -37,6 +37,9 @@ test("new key sends explicit audiences; its raw value disappears when dismissed"
  const secret=await screen.findByRole("dialog",{name:"一次性 API 金鑰"});
  expect(within(secret).getByLabelText("金鑰原值")).toHaveValue("only-once-secret");
  expect(calls.find(c=>c.method==="POST"&&c.path==="/access/credentials")?.body).toEqual({name:"研究終端",scopes:["reports:read"],audiences:["api"],expires_in_days:30});
+ // 點到背景不能把只顯示一次的金鑰關掉
+ await userEvent.click(secret.previousElementSibling!);
+ expect(within(secret).getByLabelText("金鑰原值")).toHaveValue("only-once-secret");
  await userEvent.click(within(secret).getByRole("button",{name:"關閉並清除金鑰原值"}));
  expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
  expect(screen.getByLabelText("金鑰名稱")).toHaveFocus();
@@ -51,6 +54,9 @@ test("usage uses server numbers and revocation reloads actual credential state",
  render(<Connections isAdmin={false}/>);
  expect(await screen.findByText("嘗試 3")).toBeInTheDocument();
  await userEvent.click(screen.getByRole("button",{name:"撤銷金鑰 終端"}));
+ const confirm=screen.getByRole("dialog",{name:"撤銷金鑰「終端」？"});
+ expect(calls.some(c=>c.method==="DELETE")).toBe(false);
+ await userEvent.click(within(confirm).getByRole("button",{name:"撤銷金鑰"}));
  expect(await screen.findByText("已撤銷")).toBeInTheDocument();
  expect(calls.some(c=>c.method==="DELETE"&&c.path.endsWith("key-1"))).toBe(true);
 });
@@ -66,9 +72,11 @@ test("admin client registration sends only the supported public OAuth contract",
 });
 
 test("consent displays immutable server data and posts only an approve or deny decision",async()=>{
- fakeApi({"GET /access/consents/request-1":()=>({request_id:"request-1",client_name:"研究工具",scopes:["reports:read"],resource:"https://example.test/mcp",expires_at:"2026-11-27T01:00:00Z",user:{id:1,username:"member",display_name:"研究員"}})});
+ fakeApi({"GET /access/consents/request-1":()=>({request_id:"request-1",client_name:"研究工具",redirect_host:"tool.example",self_registered:false,mutating_scopes:[],scopes:["reports:read"],resource:"https://example.test/mcp",expires_at:"2026-11-27T01:00:00Z",user:{id:1,username:"member",display_name:"研究員"}})});
  render(<Authorize requestId="request-1"/>);
  expect(await screen.findByRole("heading",{name:"授權 研究工具"})).toBeInTheDocument();
+ expect(screen.getByText("tool.example")).toBeInTheDocument();
+ expect(screen.queryByRole("note")).not.toBeInTheDocument();
  const form=screen.getByRole("button",{name:"同意授權"}).closest("form")!;
  expect(form).toHaveAttribute("method","post");
  expect(form).toHaveAttribute("action","/oauth/consent/request-1");
@@ -152,4 +160,26 @@ test("overlapping pages do not duplicate a recorded request",async()=>{
  fakeApi({...routes(),"GET /access/events":(_body,url)=>url.searchParams.get("cursor")?{items:[auditRow("1","same_operation"),auditRow("2","new_operation")],next_cursor:null}:{items:[auditRow("1","same_operation")],next_cursor:"100"}});
  render(<Connections isAdmin={false}/>);await userEvent.click(await screen.findByRole("button",{name:"載入更多紀錄"}));await screen.findByText("new_operation",{exact:false});
  expect(screen.getAllByText("same_operation",{exact:false})).toHaveLength(1);
+});
+
+test("consent warns about a self-registered application and marks scopes that change data",async()=>{
+ fakeApi({"GET /access/consents/request-2":()=>({request_id:"request-2",client_name:"官方報表",redirect_host:"127.0.0.1:7777",self_registered:true,mutating_scopes:["labels:write"],scopes:["reports:read","labels:write"],resource:"https://example.test/mcp",expires_at:"2026-11-27T01:00:00Z",user:{id:1,username:"member",display_name:"研究員"}})});
+ render(<Authorize requestId="request-2"/>);
+ expect(await screen.findByRole("note")).toHaveTextContent("管理員沒有查證過");
+ expect(screen.getByText("127.0.0.1:7777")).toBeInTheDocument();
+ expect(screen.getByText("labels:write").closest("li")).toHaveTextContent("可以改動資料");
+ expect(screen.getByText("reports:read").closest("li")).not.toHaveTextContent("可以改動資料");
+});
+
+test("deleting an application asks first and reloads clients and grants",async()=>{
+ let deleted=false;
+ const calls=fakeApi({...routes(),"GET /access/clients":()=>({items:deleted?[]:[{client_id:"client-1",client_name:"報表工具",redirect_uris:["https://tool.example/cb"],created_at:"2026-11-27T00:00:00Z",self_registered:true}]}),"DELETE /access/clients/client-1":()=>{deleted=true;return undefined;}});
+ render(<Connections isAdmin/>);
+ expect((await screen.findByRole("heading",{name:/報表工具/}))).toHaveTextContent("自行登記");
+ await userEvent.click(screen.getByRole("button",{name:"刪除應用 報表工具"}));
+ const confirm=screen.getByRole("dialog",{name:"刪除應用「報表工具」？"});
+ expect(calls.some(c=>c.method==="DELETE")).toBe(false);
+ await userEvent.click(within(confirm).getByRole("button",{name:"刪除應用"}));
+ expect(await screen.findByText("已刪除應用 報表工具")).toBeInTheDocument();
+ expect(screen.queryByRole("button",{name:"刪除應用 報表工具"})).not.toBeInTheDocument();
 });

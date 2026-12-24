@@ -1,6 +1,6 @@
 import type { Account, Label, Meta, Overview, Person, PersonDetail, Segment, Site, User } from "../types";
 
-export const meta: Meta = { version: "1.0.0", public_url: "https://cdp.example.com", retention_days: 0 };
+export const meta: Meta = { version: "1.0.0", public_url: "https://cdp.example.com", retention_days: 0, export_limit: 50_000 };
 
 export const admin: User = { id: 1, username: "nat", display_name: "Nat", role: "admin" };
 export const member: User = { id: 2, username: "amy", display_name: "Amy", role: "member" };

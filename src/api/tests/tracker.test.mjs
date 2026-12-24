@@ -1,38 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import vm from 'node:vm';
-import { readFileSync } from 'node:fs';
-import { webcrypto } from 'node:crypto';
-
-const source = readFileSync(new URL('../src/tracker.js', import.meta.url), 'utf8');
-const lockQueues = new WeakMap();
-function browser(policy = {}, options = {}) {
-  const local = options.shared || new Map(options.seed || []), session = new Map(), listeners = {}, timers = new Map(), sent = [];
-  let tick = 0, resolveConfig;
-  const configGate=options.deferConfig ? new Promise(resolve=>{resolveConfig=resolve;}) : Promise.resolve();
-  const storage = (map) => ({getItem:k=>map.get(k)||null,setItem:(k,v)=>map.set(k,String(v)),removeItem:k=>map.delete(k)});
-  const script = {src:'https://cdp.example.com/t.js',getAttribute:n=>({'data-key':'site-key-123',...options})[n]??null};
-  const document = { currentScript:script,title:'Account',referrer:'https://search.example/path?private=yes',visibilityState:'visible',documentElement:{scrollHeight:2000,clientHeight:600},body:{scrollHeight:2000},querySelector:()=>script,addEventListener:(n,f)=>(listeners[n]??=[]).push(f),removeEventListener:(n,f)=>{listeners[n]=(listeners[n]||[]).filter(x=>x!==f);} };
-  const location = {href:'https://shop.example/account?email=private&campaign=spring#secret'};
-  const fetch = async (url, init) => {
-    if (!init || init.method !== 'POST') {await configGate;return {ok:true,json:async()=>({site_id:7,namespace:'site_7',active:true,policy:{consent_required:false,respect_dnt:true,auto_page:true,auto_click:true,auto_scroll:true,spa_mode:'history',query_mode:'strip',referrer_scope:'origin',click_text:false,allowed_traits:[],...policy}})};}
-    sent.push(JSON.parse(init.body));
-    if (options.failures && sent.length <= options.failures) throw new Error("offline");
-    return {ok:true,status:204,headers:{get:()=>"applied"}};
-  };
-  const window = {crypto:webcrypto,localStorage:storage(local),sessionStorage:storage(session),fetch,innerHeight:600,addEventListener:document.addEventListener,removeEventListener:document.removeEventListener,dispatchEvent:()=>{},console:{warn:()=>{}},location,cdpq:options.commands||[]};
-  const navigator = {doNotTrack:options.dnt||'0',locks:{request:(_name,callback)=>{
-    const next=(lockQueues.get(local)||Promise.resolve()).then(callback);lockQueues.set(local,next.catch(()=>{}));return next;
-  }}};
-  if(options.noLocks)delete navigator.locks;
-  const history = {pushState:(_a,_b,url)=>{location.href=new URL(url,location.href).href;},replaceState:(_a,_b,url)=>{location.href=new URL(url,location.href).href;}};
-  const context = vm.createContext({window,document,navigator,location,history,fetch,URL,URLSearchParams,Uint8Array,Date,JSON,Blob,console:window.console,CustomEvent:class{},setTimeout:(fn)=>{timers.set(++tick,fn);return tick;},clearTimeout:id=>timers.delete(id)});
-  const load = () => vm.runInContext(source,context);
-  const settle = async () => {for(let i=0;i<60;i++)await Promise.resolve();};
-  const flush = async () => {const callbacks=[...timers.values()];timers.clear();for(const fn of callbacks)fn();await settle();};
-  load();
-  return {window,document,script,local,session,sent,listeners,history,location,load,settle,flush,resolveConfig};
-}
+import { browser } from './tracker-browser.mjs';
 
 test('required consent creates no IDs or events until grant; revoke erases and stops',async()=>{
   const b=browser({consent_required:true});await b.settle();await b.flush();
@@ -154,4 +122,54 @@ test('test receipts never confirm a production identity cursor',async()=>{
 test('blocked IndexedDB cleanup never throws into a consent revocation callback',async()=>{
   const b=browser();await b.settle();b.window.indexedDB={deleteDatabase(){throw new Error('blocked storage');}};
   assert.doesNotThrow(()=>b.window.cdp.consent(false));assert.equal(b.window.cdp.status().consent,false);
+});
+
+test('later batches name the subject of the confirmed identity',async()=>{
+  for(const [who,subject] of [[{user_id:'member-1',email:'a@example.com'},{user_id:'member-1'}],[{email:'a@example.com'},{email:'a@example.com'}]]) {
+    const b=browser({auto_page:false});await b.settle();b.window.cdp.identify(who);b.window.cdp.flush();await b.settle();
+    b.window.cdp.track('later');b.window.cdp.flush();await b.settle();
+    const {mutation_id,revision}=b.sent[0].identify;assert.deepEqual(b.sent[1].identity_context,{mutation_id,revision,...subject});
+  }
+});
+test('a page restored from the back/forward cache counts as a view; an ordinary load is not counted twice',async()=>{
+  const b=browser();await b.settle();b.fire('pageshow',{persisted:false});await b.flush();
+  assert.equal(b.sent.flatMap(p=>p.events).length,1);
+  b.fire('pagehide',{persisted:true});b.fire('pageshow',{persisted:true});await b.flush();
+  const views=b.sent.flatMap(p=>p.events);assert.deepEqual(views.map(e=>e.type),['pageview','pageview']);
+  assert.notEqual(views[0].event_id,views[1].event_id);
+  const manual=browser({auto_page:false});await manual.settle();manual.fire('pageshow',{persisted:true});await manual.flush();
+  assert.equal(manual.sent.length,0);
+});
+test('a restored page first catches up with a logout or a revocation that happened while it was frozen',async()=>{
+  const shared=new Map(),frozen=browser({}, {shared});await frozen.settle();
+  frozen.window.cdp.identify({user_id:'member-1'});frozen.window.cdp.flush();await frozen.settle();const before=frozen.sent.length;
+  const next=browser({}, {shared});await next.settle();next.window.cdp.reset();
+  frozen.fire('pageshow',{persisted:true});await frozen.flush();const after=frozen.sent.slice(before);
+  assert.equal(after.length,1);assert.notEqual(after[0].anon_id,frozen.sent[0].anon_id);
+  assert.equal(after[0].identify,undefined);assert.equal(after[0].identity_context,undefined);
+  next.window.cdp.consent(false);frozen.fire('pageshow',{persisted:true});await frozen.flush();assert.equal(frozen.sent.length,before+1);
+});
+test('an automatic view takes the title the router sets after navigating; a manual one keeps its own',async()=>{
+  const b=browser();await b.settle();
+  b.history.pushState({},'','/pricing');b.runTimers();await b.settle();b.document.title='Pricing';
+  b.history.pushState({},'','/docs');b.runTimers();await b.settle();b.document.title='Docs';
+  await b.flush();await b.flush();
+  assert.deepEqual(b.sent.flatMap(p=>p.events).map(e=>[new URL(e.url).pathname,e.title]),[['/account','Account'],['/pricing','Pricing'],['/docs','Docs']]);
+  const manual=browser({spa_mode:'manual',auto_page:false});await manual.settle();
+  manual.document.title='Chosen';manual.window.cdp.page();manual.document.title='(1) Chosen';await manual.flush();
+  assert.equal(manual.sent[0].events[0].title,'Chosen');
+});
+test('a click whose text is only whitespace is named after its element',async()=>{
+  const b=browser({auto_page:false,click_text:true});await b.settle();
+  const target={innerText:'\u00a0\n',tagName:'BUTTON',getAttribute:()=>null,closest:s=>s.startsWith('a,')?target:null};
+  b.fire('click',{target});await b.flush();assert.equal(b.sent[0].events[0].name,'button');
+});
+test('a partly accepted batch reports what was refused and is not retried',async()=>{
+  const respond=()=>({ok:true,status:200,headers:{get:()=>null},json:async()=>({rejected:[{field:'events[1]',error:'no'},{field:'identify.email',error:'no'}]})});
+  const b=browser({auto_page:false},{respond});await b.settle();b.window.cdp.track('good');b.window.cdp.track('bad');for(let i=0;i<4;i++)await b.flush();
+  assert.equal(b.sent.length,1);assert.equal(b.window.cdp.status().dropped,1);assert.equal(b.window.cdp.status().last_error,'events_rejected');
+});
+test('every attempt carries the time it was sent',async()=>{
+  const b=browser({auto_page:false},{failures:1,clockOffset:3600e3});await b.settle();b.window.cdp.track('x');for(let i=0;i<3;i++)await b.flush();
+  assert.equal(b.sent.length,2);for(const p of b.sent)assert.ok(Math.abs(Date.parse(p.sent_at)-Date.now()-3600e3)<5000);
 });

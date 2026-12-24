@@ -18,7 +18,6 @@ path = "src/main.rs"
 access-kit = { path = "../../crates/access-kit" }
 tower = { version = "0.5", features = ["util"] }
 anyhow = "1"
-argon2 = "0.5"
 axum = "0.8"
 chrono = { version = "0.4", default-features = false, features = ["clock", "std"] }
 csv = "1"
@@ -33,7 +32,7 @@ hmac = "0.12"
 url = "2"
 sqlx = { version = "0.8", default-features = false, features = ["runtime-tokio", "sqlite", "macros", "migrate"] }
 tokio = { version = "1", features = ["full"] }
-tower-http = { version = "0.6", features = ["fs", "trace", "set-header"] }
+tower-http = { version = "0.6", features = ["compression-gzip", "fs", "trace", "set-header"] }
 tracing = "0.1"
 tracing-subscriber = { version = "0.3", features = ["env-filter"] }
 
@@ -42,13 +41,3 @@ rmcp = { version = "=3.12.0", default-features = false, features = ["client", "t
 http-body-util = "0.1"
 tempfile = "3"
 tower = { version = "0.5", features = ["util"] }
-
-# 密碼雜湊在未最佳化的 build 很慢；讓測試跑快一點。
-[profile.dev.package.argon2]
-opt-level = 3
-[profile.dev.package.blake2]
-opt-level = 3
-
-[profile.release]
-lto = "thin"
-strip = true

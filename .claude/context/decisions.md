@@ -69,14 +69,14 @@ Dated decisions, their reasons, and what the owner has asked for or rejected. Re
   - The README keeps an editable SVG brand cover plus a real operation story: pick a visitor and a visit, read an event, open the same person's timeline.
   - Sessions are grouped only by a real `session_id`. Events without ids are never stitched into an invented journey.
 - **2026-12-07, UI polish round.** The owner asked: "check whether the rewritten content has any problems, then optimise the interface so it looks better; finally, when revising the README, illustrate it with screenshots." The constraints were to keep the identity and every feature, and to add no heavy dependencies.
-  - **A final override layer** (`src/web/src/polish.css`) instead of rewriting the older CSS. This was lower risk with no new dependencies. Consolidation is still pending.
+  - **A final override layer** (`src/web/src/polish.css`) instead of rewriting the older CSS. This was lower risk with no new dependencies. It was consolidated away on 2026-12-25 (see below).
   - **Tokens.**
     - The light theme uses a warm off-white background with white cards, soft olive-grey rules and an olive accent.
     - The dark theme uses a graphite background with a lime accent.
     - At the time the journey chart (the "instrument") stayed dark in both themes; the 2026-12-09 rule below replaced that.
   - **Cards.**
     - Cards are now **12px radius with a 1px, 5%-alpha shadow**, and controls are 8px. This knowingly departs from the 0/4/8px rule above, to meet the owner's request for a more polished look.
-    - If the owner prefers the stricter rule, change `--ui-radius` in `polish.css`.
+    - If the owner prefers the stricter rule, change `--ui-radius` in `styles/tokens.css`.
   - **Type.**
     - The minimum text size is 12px.
     - Small eyebrow labels are sans-serif and no longer wide-tracked monospace, for Chinese legibility.
@@ -86,8 +86,19 @@ Dated decisions, their reasons, and what the owner has asked for or rejected. Re
 - **2026-12-09, owner rule: light mode is light end to end.** The owner had already rejected "a light theme with a dark sidebar and dark chart panels" in a sibling repo and asked for this repo to follow the same rule. Before this change the light theme still had a near-black header and navigation, a dark journey instrument (overview and person pages), a dark 「一段程式」 install hero, dark code blocks and a dark left half on the sign-in, first-login and registration pages.
   - **Rule.** In light mode there are no large near-black surfaces: the header and navigation are white with a quiet olive active state; the journey instrument is white; the install hero and sign-in story use a soft olive tint (`--ui-story`); code samples sit on a light code surface. Only the logo tile, small accents and transient toasts may stay dark. Do not bring back dark slabs in light mode and do not force the `dark` class onto parts of the light layout.
   - **Colour.** On white, text and lines use the deep olive `--ui-accent` `#4b5e00` (7.2:1; 6.1:1 on the selected-row tint); secondary text `--ui-muted` `#5b6451` (6.2:1); lime `#c7e45b` (`--ui-lime`, `--ui-node-active`) is only a fill or highlight, with `--ui-on-lime` text (12.2:1). The olive primary button stays `brand-600` `#596d00` with white text (5.8:1).
-  - **How it is built.** The always-dark literals and the old `--ink-*` tokens were replaced by theme-aware tokens in `src/web/src/polish.css`: `--ui-chrome-*` (header and navigation), `--ui-panel-*` and `--ui-node*` (journey instrument), `--ui-story-*` (install hero and sign-in story), `--ui-code-*` and `--ui-scrollbar`. `html.dark` gives the same tokens the previous dark values, so dark mode looks as before. `index.css`, `signal-console.css`, `journey-motion.css` and the journey SVG (`JourneyExplorer.tsx`, now CSS classes instead of hard-coded `stroke`/`fill`) all read these tokens; unused dark rules for the old install banner were deleted.
+  - **How it is built.** The always-dark literals and the old `--ink-*` tokens were replaced by theme-aware tokens (now in `src/web/src/styles/tokens.css`): `--ui-chrome-*` (header and navigation), `--ui-panel-*` and `--ui-node*` (journey instrument), `--ui-story-*` (install hero and sign-in story), `--ui-code-*` and `--ui-scrollbar`. `html.dark` gives the same tokens the previous dark values, so dark mode looks as before. `index.css`, `signal-console.css`, `journey-motion.css` and the journey SVG (`JourneyExplorer.tsx`, now CSS classes instead of hard-coded `stroke`/`fill`) all read these tokens; unused dark rules for the old install banner were deleted.
   - **Checked.** A scratch audit (not committed) looked at 56 page/theme/width combinations (every route plus sign-in, registration and first-login, light and dark, 1440 and 390 px): no near-black surface larger than 6,000 px² in light mode, no text below WCAG AA in either theme, no horizontal overflow.
+
+- **2026-12-25, UI round 2.** The owner asked again for a better interface. Decisions made by the implementer:
+  - **The task comes first.** The overview opens with the metric cards, the install page with the snippet, the person page with the visit. The large install banner, the section numbers and the "OBSERVE THE JOURNEY" ornament were removed; brand eyebrows and headlines stay.
+  - **Install page tabs.** One task per tab instead of one 5,000 px page. Drafts survive switching tabs and saving another form.
+  - **One stylesheet structure.** The override layers were merged into `styles/*.css` in `@layer components`. The merge was checked by comparing computed styles element by element on 16 screens at seven widths in light (two in dark) before any design change.
+  - **Disabled accounts keep their site memberships**: `set_members` leaves rows of disabled users that were not listed, because the form cannot show them.
+  - **Web font.** Noto Sans TC stays the chosen face; only its loading became non-blocking.
+
+- **2026-12-25, one access-kit lineage.** The hosts share one canonical kit again; this repo's copy was replaced as a whole. Consequences here:
+  - `CDP_TRUST_PROXY` is gone. `ACCESS_TRUSTED_PROXIES` is an exact number, used for sign-in, OAuth and the collector alike, because a yes/no switch cannot express a second proxy.
+  - Password guesses count per client address and account (5) and per client address (30) in five minutes, before hashing. There is deliberately no account-only limit: it would let anyone lock a known account.
 
 ## Documentation
 

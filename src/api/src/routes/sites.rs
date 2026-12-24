@@ -53,7 +53,7 @@ pub struct Site {
     created_at: String,
     /// 總共幾個人
     people: i64,
-    /// 其中知道 email 的
+    /// 其中知道是誰的（有 `user_id` 或 email）
     identified: i64,
     /// 最後一次收到事件的時間；`null` 表示還沒收到過
     last_event_at: Option<String>,
@@ -233,28 +233,36 @@ async fn name_taken(state: &AppState, name: &str, except: i64) -> AppResult<bool
     Ok(taken.is_some())
 }
 
-async fn set_members(state: &AppState, site_id: i64, member_ids: &[i64]) -> AppResult<()> {
-    let mut tx = state.db.begin().await?;
-    sqlx::query("DELETE FROM site_members WHERE site_id = ?")
-        .bind(site_id)
-        .execute(&mut *tx)
-        .await?;
+/// 換掉網站的成員。停用的帳號不在畫面上，沒辦法「沒勾選」，所以沒列到的停用帳號照樣留著，
+/// 重新啟用之後還看得到原本的網站。
+async fn set_members(
+    tx: &mut sqlx::Transaction<'_, sqlx::Sqlite>,
+    site_id: i64,
+    member_ids: &[i64],
+) -> AppResult<()> {
+    sqlx::query(
+        "DELETE FROM site_members WHERE site_id = ?
+           AND user_id IN (SELECT id FROM users WHERE disabled = 0)",
+    )
+    .bind(site_id)
+    .execute(&mut **tx)
+    .await?;
     let mut ids = member_ids.to_vec();
     ids.sort_unstable();
     ids.dedup();
     for user_id in ids {
         let added = sqlx::query(
-            "INSERT INTO site_members (site_id, user_id) SELECT ?, id FROM users WHERE id = ?",
+            "INSERT INTO site_members (site_id, user_id) SELECT ?, id FROM users WHERE id = ?
+             ON CONFLICT (site_id, user_id) DO UPDATE SET user_id = excluded.user_id",
         )
         .bind(site_id)
         .bind(user_id)
-        .execute(&mut *tx)
+        .execute(&mut **tx)
         .await?;
         if added.rows_affected() == 0 {
             return Err(AppError::bad(format!("找不到帳號 {user_id}")));
         }
     }
-    tx.commit().await?;
     Ok(())
 }
 
@@ -271,6 +279,8 @@ pub async fn create(
     let origins = clean_origins(body.allowed_origins.as_deref().unwrap_or_default())?;
     let policy = body.collection_policy.clone().unwrap_or_default();
     policy.validate().map_err(AppError::bad)?;
+    // 網站和成員一起存：成員不對時不能留下一個建到一半的網站
+    let mut tx = state.db.begin().await?;
     let id = sqlx::query(
         "INSERT INTO sites (name, url, key, allowed_origins, active, created_at, collection_policy, identity_secret)
          VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
@@ -283,10 +293,11 @@ pub async fn create(
     .bind(db::now())
     .bind(serde_json::to_string(&policy)?)
     .bind(auth::random_hex(32))
-    .execute(&state.db)
+    .execute(&mut *tx)
     .await?
     .last_insert_rowid();
-    set_members(&state, id, &body.member_ids.unwrap_or_default()).await?;
+    set_members(&mut tx, id, &body.member_ids.unwrap_or_default()).await?;
+    tx.commit().await?;
     Ok(Json(one(&state, &admin, id).await?))
 }
 
@@ -315,6 +326,7 @@ pub async fn update(
     )?;
     let policy = body.collection_policy.unwrap_or(current.collection_policy);
     policy.validate().map_err(AppError::bad)?;
+    let mut tx = state.db.begin().await?;
     sqlx::query("UPDATE sites SET name = ?, url = ?, allowed_origins = ?, active = ?, collection_policy = ? WHERE id = ?")
         .bind(name)
         .bind(url)
@@ -322,11 +334,12 @@ pub async fn update(
         .bind(body.active.unwrap_or(current.active))
         .bind(serde_json::to_string(&policy)?)
         .bind(id)
-        .execute(&state.db)
+        .execute(&mut *tx)
         .await?;
     if let Some(member_ids) = &body.member_ids {
-        set_members(&state, id, member_ids).await?;
+        set_members(&mut tx, id, member_ids).await?;
     }
+    tx.commit().await?;
     Ok(Json(one(&state, &admin, id).await?))
 }
 

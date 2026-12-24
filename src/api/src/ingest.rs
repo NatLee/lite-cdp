@@ -4,7 +4,8 @@
 //! Legacy email-only identity remains supported. Distinct stable subjects never merge by email.
 //! Identified account switches redirect future events without moving the prior person's history.
 
-use serde::{Deserialize, Serialize};
+use chrono::{DateTime, Duration, Utc};
+use serde::{Deserialize, Deserializer, Serialize};
 use serde_json::{Map, Value};
 use sqlx::{Sqlite, SqlitePool, Transaction};
 
@@ -21,22 +22,66 @@ pub struct Payload {
     pub key: String,
     pub anon_id: String,
     pub session_id: Option<String>,
-    #[serde(default)]
-    pub events: Vec<RawEvent>,
+    /// 送出當下客戶端的時間；用來校正時鐘不準的裝置
+    pub sent_at: Option<String>,
+    #[serde(default, deserialize_with = "read_events")]
+    pub events: Vec<Sent>,
     pub identify: Option<RawIdentify>,
     pub consent: Option<bool>,
     pub test_token: Option<String>,
     pub identity_context: Option<IdentityCursor>,
 }
 
+/// 封包裡的一個事件。讀不懂的也留著，回報時才說得出是第幾個。
+pub struct Sent {
+    index: usize,
+    pub event: Result<RawEvent, String>,
+}
+
+fn read_events<'de, D: Deserializer<'de>>(input: D) -> Result<Vec<Sent>, D::Error> {
+    Ok(Vec::<Value>::deserialize(input)?
+        .into_iter()
+        .enumerate()
+        .map(|(index, value)| Sent {
+            index,
+            event: serde_json::from_value(value).map_err(|_| "事件的欄位或型別不對".to_owned()),
+        })
+        .collect())
+}
+
+/// 沒有收下的欄位，回給送的人看。
+#[derive(Debug, PartialEq, Serialize)]
+pub struct Rejected {
+    /// `events[2]`、`identify.email`
+    pub field: String,
+    pub error: String,
+}
+
+/// 這批事件發生時，頁面認為自己是誰：最後一次確認過的身分版本，加上那個身分的主體。
 #[derive(Debug, Clone, Deserialize)]
 pub struct IdentityCursor {
     pub mutation_id: String,
     pub revision: i64,
+    /// 只用來和裝置目前的人比對，不會建立或改變身分
+    #[serde(default)]
+    pub user_id: String,
+    /// 舊版只用 email 認人時的主體
+    #[serde(default)]
+    pub email: String,
 }
 impl IdentityCursor {
-    fn valid(&self) -> bool {
-        valid_id(&self.mutation_id, 8) && (1..=9_007_199_254_740_991).contains(&self.revision)
+    fn clean(self) -> Result<Self, String> {
+        if !valid_id(&self.mutation_id, 8) || !(1..=9_007_199_254_740_991).contains(&self.revision)
+        {
+            return Err("identity_context 必須是有效的 mutation_id/revision".into());
+        }
+        Ok(Self {
+            user_id: self.user_id.trim().to_owned(),
+            email: Some(self.email.trim().to_lowercase())
+                .filter(|email| looks_like_email(email))
+                .unwrap_or_default(),
+            ..self
+        })
     }
 }
 
@@ -98,6 +143,8 @@ pub struct Identify {
     pub name: Option<String>,
     pub account: Option<String>,
     pub traits: Map<String, Value>,
+    /// 有要說是誰，但那個值不能用；不能當成裝置目前的人
+    pub unusable_subject: bool,
 }
 
 #[derive(Debug)]
@@ -107,6 +154,7 @@ pub struct Batch {
     pub events: Vec<Event>,
     pub identify: Option<Identify>,
     pub identity_context: Option<IdentityCursor>,
+    pub rejected: Vec<Rejected>,
 }
 
 /// 最多留 `max` 個字元。
@@ -208,8 +256,23 @@ fn clean_traits(traits: Option<Map<String, Value>>) -> Map<String, Value> {
     out
 }
 
+fn parse_time(raw: &str) -> Option<DateTime<Utc>> {
+    DateTime::parse_from_rfc3339(raw)
+        .ok()
+        .map(|at| at.with_timezone(&Utc))
+}
+
+/// 客戶端的時鐘要往後撥多少才準。差 5 分鐘以內當作準的，免得把網路延遲算進去。
+fn clock_skew(sent_at: Option<&str>, now: DateTime<Utc>) -> Duration {
+    sent_at
+        .and_then(parse_time)
+        .map(|sent| now.signed_duration_since(sent))
+        .filter(|skew| skew.abs() > Duration::minutes(5))
+        .unwrap_or_else(Duration::zero)
+}
+
 impl RawEvent {
-    fn clean(self) -> Result<Event, String> {
+    fn clean(self, now: DateTime<Utc>, skew: Duration) -> Result<Event, String> {
         let kind = match self.kind.as_str() {
             "pageview" => "pageview",
             "click" => "click",
@@ -240,11 +303,11 @@ impl RawEvent {
         let happened_at = self
             .happened_at
             .map(|raw| -> Result<String, String> {
-                let at = chrono::DateTime::parse_from_rfc3339(&raw)
-                    .map_err(|_| "happened_at 必須是 RFC3339 時間".to_owned())?
-                    .with_timezone(&chrono::Utc);
-                let age = chrono::Utc::now().signed_duration_since(at);
-                if age > chrono::Duration::days(7) || age < chrono::Duration::minutes(-5) {
+                let at = parse_time(&raw)
+                    .and_then(|at| at.checked_add_signed(skew))
+                    .ok_or("happened_at 必須是 RFC3339 時間")?;
+                let age = now.signed_duration_since(at);
+                if age > Duration::days(7) || age < Duration::minutes(-5) {
                     return Err("happened_at 超過 7 天或在未來 5 分鐘以外".into());
                 }
                 Ok(crate::db::format_time(at))
@@ -266,19 +329,32 @@ impl RawEvent {
 }
 
 impl RawIdentify {
-    fn clean(self) -> Result<Identify, String> {
-        let email = self.email.unwrap_or_default().trim().to_lowercase();
+    fn clean(self, rejected: &mut Vec<Rejected>) -> Result<Identify, String> {
+        let mut reject = |field: &str, error: &str| {
+            rejected.push(Rejected {
+                field: format!("identify.{field}"),
+                error: error.into(),
+            });
+        };
+        let mut unusable_subject = false;
+        let mut email = self.email.unwrap_or_default().trim().to_lowercase();
+        let mut user_id = self.user_id.unwrap_or_default().trim().to_owned();
         if !email.is_empty() && !looks_like_email(&email) {
-            return Err("email 的格式不對".into());
+            reject("email", "email 的格式不對");
+            email.clear();
+            unusable_subject = user_id.is_empty();
+        }
+        if user_id.len() > 128 || user_id.contains(char::is_control) {
+            reject("user_id", "user_id 最多 128 bytes，不能包含控制字元");
+            user_id.clear();
+            // 不能退回用 email 認人，那是另一種主張
+            email.clear();
+            unusable_subject = true;
         }
         let text = |v: Option<String>, max| {
             v.map(|v| clean_text(Some(&v), max))
                 .filter(|v| !v.is_empty())
         };
-        let user_id = self.user_id.unwrap_or_default().trim().to_owned();
-        if user_id.len() > 128 || user_id.contains(char::is_control) {
-            return Err("user_id 最多 128 bytes，不能包含控制字元".into());
-        }
         let mutation_id = self.mutation_id.unwrap_or_default();
         if self.revision.is_some() != !mutation_id.is_empty()
             || (!mutation_id.is_empty() && !valid_id(&mutation_id, 8))
@@ -297,11 +373,14 @@ impl RawIdentify {
             name: text(self.name, 80),
             account: text(self.account, 80),
             traits: clean_traits(self.traits),
+            unusable_subject,
         })
     }
 }
 
 impl Payload {
+    /// 封包本身不對（識別碼、數量、身分版本）就整個退回；個別事件或身分欄位不對只丟那一項，
+    /// 記在 `rejected`。一項能用的都沒有時也是退回。
     pub fn clean(self) -> Result<Batch, String> {
         if !valid_id(&self.anon_id, 8) {
             return Err("anon_id 要 8 到 64 個字元，只能用英數字、- 和 _".into());
@@ -313,32 +392,43 @@ impl Payload {
         if self.events.len() > MAX_EVENTS {
             return Err(format!("一次最多送 {MAX_EVENTS} 個事件"));
         }
-        let events = self
-            .events
-            .into_iter()
-            .map(RawEvent::clean)
-            .collect::<Result<Vec<_>, _>>()?;
-        let identify = self.identify.map(RawIdentify::clean).transpose()?;
-        if events.is_empty() && identify.is_none() {
-            return Err("沒有事件，也沒有 identify".into());
+        if self.identity_context.is_some() && self.identify.is_some() {
+            return Err("identity_context 不能與 identify 同時提供".into());
         }
-        if self
+        let identity_context = self
             .identity_context
-            .as_ref()
-            .is_some_and(|cursor| !cursor.valid())
-            || (self.identity_context.is_some() && identify.is_some())
-        {
-            return Err(
-                "identity_context 必須是有效的 mutation_id/revision，且不能與 identify 同時提供"
-                    .into(),
-            );
+            .map(IdentityCursor::clean)
+            .transpose()?;
+        let now = Utc::now();
+        let skew = clock_skew(self.sent_at.as_deref(), now);
+        let mut rejected = Vec::new();
+        let mut events = Vec::new();
+        for Sent { index, event } in self.events {
+            match event.and_then(|event| event.clean(now, skew)) {
+                Ok(event) => events.push(event),
+                Err(error) => rejected.push(Rejected {
+                    field: format!("events[{index}]"),
+                    error,
+                }),
+            }
+        }
+        let identify = self
+            .identify
+            .map(|who| who.clean(&mut rejected))
+            .transpose()?;
+        if events.is_empty() && identify.as_ref().is_none_or(|who| who.unusable_subject) {
+            return Err(match rejected.into_iter().next() {
+                Some(first) => first.error,
+                None => "沒有事件，也沒有 identify".into(),
+            });
         }
         Ok(Batch {
-            identity_context: self.identity_context,
+            identity_context,
             anon_id: self.anon_id,
             session_id,
             events,
             identify,
+            rejected,
         })
     }
 }
@@ -409,6 +499,14 @@ struct Person {
     user_id: String,
 }
 
+impl Person {
+    /// 頁面說的主體是不是這個人。有 `user_id` 就只看它；email 只在兩邊都沒有 `user_id` 時才算，
+    /// 兩邊都空的則是同一個還沒登入過的瀏覽器。
+    fn is(&self, user_id: &str, email: &str) -> bool {
+        self.user_id == user_id && (!user_id.is_empty() || self.email == email)
+    }
+}
+
 async fn new_person(
     tx: &mut Transaction<'_, Sqlite>,
     site_id: i64,
@@ -476,12 +574,13 @@ async fn apply_identify(
     let mut person_id = current.id;
     let mut newly = false;
     if !identify.user_id.is_empty() {
-        let known: Option<i64> =
-            sqlx::query_scalar("SELECT id FROM people WHERE site_id=? AND user_id=?")
-                .bind(site_id)
-                .bind(&identify.user_id)
-                .fetch_optional(&mut **tx)
-                .await?;
+        let known: Option<i64> = sqlx::query_scalar(
+            "SELECT id FROM people WHERE site_id=? AND user_id=? AND user_id != ''",
+        )
+        .bind(site_id)
+        .bind(&identify.user_id)
+        .fetch_optional(&mut **tx)
+        .await?;
         let may_upgrade = current.user_id.is_empty()
             && (current.email.is_empty()
                 || (!identify.email.is_empty() && current.email == identify.email));
@@ -500,12 +599,13 @@ async fn apply_identify(
             .bind(&identify.user_id).bind(&identify.email).bind(&identify.email).bind(now).bind(identify.verified).bind(person_id).execute(&mut **tx).await?;
     } else if !identify.email.is_empty() && identify.email != current.email {
         newly = true;
-        let known: Option<i64> =
-            sqlx::query_scalar("SELECT id FROM people WHERE site_id=? AND email=? AND user_id=''")
-                .bind(site_id)
-                .bind(&identify.email)
-                .fetch_optional(&mut **tx)
-                .await?;
+        let known: Option<i64> = sqlx::query_scalar(
+            "SELECT id FROM people WHERE site_id=? AND email=? AND email != '' AND user_id=''",
+        )
+        .bind(site_id)
+        .bind(&identify.email)
+        .fetch_optional(&mut **tx)
+        .await?;
         let anonymous = current.email.is_empty() && current.user_id.is_empty();
         person_id = match (known, anonymous) {
             (Some(id), true) => {
@@ -610,7 +710,8 @@ pub async fn store(
     user_agent: &str,
     now: &str,
 ) -> sqlx::Result<Stored> {
-    let mut tx = db.begin().await?;
+    // 先讀後寫的交易要一開始就拿寫入鎖，否則同時進來的請求會撞 SQLITE_BUSY_SNAPSHOT。
+    let mut tx = db.begin_with("BEGIN IMMEDIATE").await?;
     let stored = store_in(&mut tx, site_id, batch, user_agent, now).await?;
     tx.commit().await?;
     Ok(stored)
@@ -685,7 +786,10 @@ pub async fn store_in(
                 .bind(device_id)
                 .fetch_one(&mut **tx)
                 .await?;
-        if revision != cursor.revision || mutation != cursor.mutation_id {
+        // 同一個人在另一個分頁又 identify 一次，版本會往前，但這一頁的事件還是他的；
+        // 換了人才是過時的，不能算到後來的人頭上。
+        let latest = revision == cursor.revision && mutation == cursor.mutation_id;
+        if !latest && !person.is(&cursor.user_id, &cursor.email) {
             return Ok(Stored {
                 person_id,
                 events: 0,
@@ -709,36 +813,34 @@ pub async fn store_in(
             .map(|time| time.timestamp_millis())
             .max()
             .unwrap_or(0);
-        let apply = if let Some(incoming) = identify.revision {
-            if incoming < revision || (incoming == revision && identify.mutation_id != mutation_id)
-            {
-                // Never attribute a late old-account envelope to the newer account.
-                return Ok(Stored {
-                    person_id,
-                    events: 0,
-                    identity_status: Some("stale"),
-                });
+        let same_person = person.is(&identify.user_id, &identify.email);
+        let outdated = match identify.revision {
+            Some(incoming) => {
+                incoming < revision || (incoming == revision && identify.mutation_id != mutation_id)
             }
-            if incoming == revision {
-                identity_status = Some("replayed");
-                false
-            } else {
-                true
-            }
+            None => revision > 0 || (event_time > 0 && event_time < at_ms),
+        };
+        if !same_person && (outdated || identify.unusable_subject) {
+            // Never attribute a late old-account envelope to the newer account.
+            return Ok(Stored {
+                person_id,
+                events: 0,
+                identity_status: Some("stale"),
+            });
+        }
+        // 過時但是同一個人：事件照收，個人資料以較新的那次為準。
+        let apply = if outdated || identify.revision == Some(revision) {
+            identity_status = Some("replayed");
+            false
+        } else if identify.revision.is_some() {
+            true
         } else {
-            if revision > 0 || (event_time > 0 && event_time < at_ms) {
-                return Ok(Stored {
-                    person_id,
-                    events: 0,
-                    identity_status: Some("stale"),
-                });
-            }
             // Event-keyed legacy retries must not mutate identity before business-event dedup.
             let mut all_replayed = !batch.events.is_empty();
             for event in &batch.events {
                 if event.event_id.is_empty()
                     || !sqlx::query_scalar::<_, bool>(
-                        "SELECT EXISTS(SELECT 1 FROM events WHERE site_id=? AND event_id=?)",
+                        "SELECT EXISTS(SELECT 1 FROM events WHERE site_id=? AND event_id=? AND event_id != '')",
                     )
                     .bind(site_id)
                     .bind(&event.event_id)

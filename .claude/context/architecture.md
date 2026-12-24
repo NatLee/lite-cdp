@@ -49,25 +49,31 @@ How the rewrite works: request flow, storage, auth and access, background work, 
   - `/t.js` loads the site's effective policy from `/tracker-config/{key}`.
   - It keeps a random id in first-party `localStorage`, namespaced per site, and sets no cookies.
   - It batches events to `/collect`.
-  - Identity changes carry a mutation id and revision, ordered across tabs.
+  - Identity changes carry a mutation id and revision, ordered across tabs. Later batches carry that pair plus the subject (`identity_context`).
+  - It counts a page restored from the back/forward cache as a pageview.
 - **The collector.** It enforces:
   - the site key and allowed origins;
-  - a per-IP rate limit (in memory only, `CDP_RATE_LIMIT` per minute);
+  - a rate limit per client address (in memory only, `CDP_RATE_LIMIT` per fixed one-minute window, an IPv6 /64 counts as one; at most 10,000 addresses, a full table forgets expired then oldest ones);
   - bot filtering;
   - the policy: consent, DNT, query stripping or allowlist, origin-only referrer and the traits allowlist;
   - idempotency by `event_id`;
   - identity ordering.
 
+  An invalid event or identity field is refused on its own and reported in a `200` body; only envelope errors reject the batch.
+
   It then stores the events and adds label hits (`labels::matching`) in the same transaction.
 - **Identity resolution.**
   - The same `user_id` on the same site merges anonymous history into that member.
   - Different non-empty `user_id`s never merge.
+  - An envelope older than the device's latest identity is accepted only when its subject is the device's current person (a second tab, a restored page). Otherwise it is `stale` and its events are dropped, so a previous person's events never reach the next one on a shared device.
   - Legacy email-only identify matches only email-only people, and can be turned off with the policy's `legacy_email`.
 
 ## Background work
 
-- **Retention** (`src/api/src/retention.rs`). When `CDP_RETENTION_DAYS` is above 0, a task runs every 6 hours. It deletes older events and recomputes labels for the affected sites.
+- **Retention** (`src/api/src/retention.rs`). When `CDP_RETENTION_DAYS` is above 0, a task runs every 6 hours. It deletes older events site by site in batches of 500, each in its own short transaction with a pause in between, and subtracts the deleted rows from `people.pageviews` and `person_labels.hits` in the same transaction (using `labels::matching`, the same matcher as ingestion). Never turn this into one long transaction: SQLite has a single write lock and `/collect` fails while it is held.
 - **Labels** (`labels::recompute`). Saving a label's rules recomputes that label over all stored events.
+
+- **Shutdown** (`main.rs`, `db::close`). On SIGTERM or SIGINT the server closes the pool and checkpoints the WAL, so a stopped instance leaves one complete database file.
 
 ## Frontend (`src/web/src`)
 
@@ -75,13 +81,15 @@ How the rewrite works: request flow, storage, auth and access, background work, 
   - `/s/:siteId/{overview,people,people/:personId,pages,labels,segments,segments/:segmentId,install}`
   - `/sites`, `/settings` and `/connections`
   - `/login`, `/first-login`, `/register` and `/access/authorize`
+- **Loading.** `Install`, `SegmentEditor`, `Person`, `Settings`, `Connections`, `Register` and `Authorize` are `lazy()` routes inside `components/LoadBoundary.tsx`, which shows a reload button when a chunk is missing. The web font CSS is imported dynamically in `main.tsx` so it does not block the first paint.
+- **Install page.** Tabs `?tab=policy|identity|settings` (the default is the snippet). Every panel stays mounted and the drafts live in the page, so switching tabs or saving one form keeps the others. Forms send only the changed fields.
 - **Code by area.**
   - Domain pages live in `pages/`.
   - The installation workbench and identity simulator are in `installation/`.
   - Connections and consent are in `access/`.
   - Registration is in `registration/`.
 - **Themes.** Light, dark or follow-system, stored in `localStorage` key `cdp.theme`. Dark mode sets the `dark` class on `<html>`.
-- **Colour tokens.** All colours come from theme-aware tokens in `src/web/src/polish.css`: `:root` holds the light values and `html.dark` the dark ones. Older stylesheets (`index.css`, `signal-console.css`, `journey-motion.css`) read the same tokens. Light mode is light end to end, with no dark header, journey panel, hero, code block or sign-in panel (see [decisions.md](decisions.md)). The journey SVG uses the classes `journey-lane-line`, `journey-route` and `journey-node`, not inline colours.
+- **Colour tokens.** All colours come from theme-aware tokens in `src/web/src/styles/tokens.css`: `:root` holds the light values and `html.dark` the dark ones. `index.css` imports them, then `styles/{components,shell,overview,journey,auth}.css`, `installation/install.css`, `access/access.css` and `registration/registration.css`, all in `@layer components`. Light mode is light end to end, with no dark header, journey panel, hero, code block or sign-in panel (see [decisions.md](decisions.md)). The journey SVG uses the classes `journey-lane-line`, `journey-route` and `journey-node`, not inline colours.
 
 ## Configuration
 
@@ -96,8 +104,8 @@ These are environment variables, all optional; names only are listed here.
 | `CDP_PUBLIC_URL` | External URL. It is used for the tracking snippet and implies a `Secure` cookie when it is https. |
 | `ACCESS_PUBLIC_URL` | Canonical browser origin for access-kit and OAuth. It must share an origin with `CDP_PUBLIC_URL`. |
 | `CDP_COOKIE_SECURE` | Forces the cookie's `Secure` flag on or off. |
-| `CDP_TRUST_PROXY` | Read the client IP from `X-Forwarded-For`; used only for rate limiting. |
-| `CDP_RATE_LIMIT` | Collector requests per IP per minute (0 means unlimited). |
+| `ACCESS_TRUSTED_PROXIES` | Exact number of trusted reverse proxies, 0 to 8 (default 0; Compose 1 for the bundled nginx). The client address is that entry from the right of `X-Forwarded-For`; it is used only for limits and never stored or logged. |
+| `CDP_RATE_LIMIT` | Collector requests per client address per minute (0 means unlimited). |
 | `CDP_RETENTION_DAYS` | Event retention in days (0 keeps events forever). |
 | `CDP_DEMO_PASSWORD` | Password for the account the `demo` command creates; random if unset. |
 | `ACCESS_GITHUB_CLIENT_ID`, `ACCESS_GITHUB_CLIENT_SECRET`, `ACCESS_GOOGLE_CLIENT_ID`, `ACCESS_GOOGLE_CLIENT_SECRET` | Optional sign-in providers. |
@@ -106,7 +114,7 @@ These are environment variables, all optional; names only are listed here.
 
 ## Invariants: do not break
 
-1. **Identity.** No IP is stored, there is no fingerprinting, and no model inference is used. Distinct `user_id`s are never merged by email, and identity stays scoped to a site.
+1. **Identity.** No IP is stored, in the database or in the logs of the bundled nginx and API, there is no fingerprinting, and no model inference is used. Distinct `user_id`s are never merged by email, and identity stays scoped to a site.
 2. **Receipts.** Installation-test receipts never create people and never count views.
 3. **Legacy collection defaults.** A site or API call without `collection_policy` keeps the legacy defaults. Minimal-collection settings apply only after an explicit save.
 4. **Origin guard.** `/api` keeps the same-origin guard; the collection routes stay outside it.

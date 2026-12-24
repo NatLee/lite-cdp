@@ -105,13 +105,13 @@ export function StatCard({
   const body = (
     <>
       <div className="flex items-center justify-between text-zinc-500 dark:text-zinc-400">
-        <span className="text-xs font-semibold">{label}</span>
-        <Icon className="size-4" />
+        <span className="text-sm font-semibold">{label}</span>
+        <Icon className="size-4 shrink-0" />
       </div>
-      <p className="mt-2 text-2xl font-semibold tracking-tight tabular-nums">
+      <p className="atlas-stat-value">
         {num(value)}
       </p>
-      <p className="mt-1 min-h-4 text-xs text-zinc-500 dark:text-zinc-400">
+      <p className="mt-1 min-h-5 text-sm text-zinc-500 dark:text-zinc-400">
         {children}
       </p>
     </>
@@ -119,12 +119,12 @@ export function StatCard({
   return to ? (
     <Link
       to={to}
-      className="atlas-stat card block p-4 transition-colors hover:border-brand-300 dark:hover:border-brand-700"
+      className="atlas-stat card"
     >
       {body}
     </Link>
   ) : (
-    <div className="atlas-stat card p-4">{body}</div>
+    <div className="atlas-stat card">{body}</div>
   );
 }
 
@@ -166,14 +166,14 @@ export function Pagination({
       </span>
       <span className="flex gap-1">
         <button
-          className="btn btn-secondary px-2"
+          className="btn btn-secondary"
           disabled={page <= 1}
           onClick={() => onChange(page - 1)}
         >
           <ChevronLeft className="size-4" /> 上一頁
         </button>
         <button
-          className="btn btn-secondary px-2"
+          className="btn btn-secondary"
           disabled={page >= pages}
           onClick={() => onChange(page + 1)}
         >

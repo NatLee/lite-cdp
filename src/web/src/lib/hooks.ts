@@ -41,6 +41,44 @@ export function useDebounced<T>(value: T, ms = 250): T {
   return debounced;
 }
 
+/**
+ * 搜尋框：打字先記在自己這裡，停一下才用 `commit` 寫進網址；
+ * 網址從別的地方變了（上一頁、點選單、清除）就跟著換。
+ */
+export function useSearchText(inUrl: string, commit: (q: string) => void) {
+  const [text, setText] = useState(inUrl);
+  const [shown, setShown] = useState(inUrl);
+  if (shown !== inUrl) {
+    setShown(inUrl);
+    if (text.trim() !== inUrl) setText(inUrl);
+  }
+  const settled = useDebounced(text.trim(), 300);
+  useEffect(() => {
+    if (settled === text.trim() && settled !== inUrl) commit(settled);
+    // 只在打完字的時候同步
+  }, [settled]);
+  return [text, setText] as const;
+}
+
 export function errorText(e: unknown): string {
   return e instanceof Error ? e.message : String(e);
+}
+
+/**
+ * 表單的草稿：伺服器上的值換了（別張表單存檔、重新載入），沒動過的欄位跟著更新，
+ * 改到一半的欄位留著。存檔成功之後用 `setDraft` 放進伺服器回來的值。
+ */
+export function useDraft<T extends object>(server: T) {
+  const [draft, setDraft] = useState(server);
+  const [base, setBase] = useState(server);
+  const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
+  if (!same(server, base)) {
+    setBase(server);
+    const next = { ...server };
+    for (const key of Object.keys(server) as (keyof T)[]) {
+      if (!same(draft[key], base[key])) next[key] = draft[key];
+    }
+    setDraft(next);
+  }
+  return { draft, setDraft, dirty: !same(draft, server) };
 }

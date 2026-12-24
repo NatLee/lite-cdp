@@ -1,5 +1,5 @@
 use anyhow::{bail, Result};
-use lite_cdp::{app, auth, build_state, demo, retention, Config};
+use lite_cdp::{app, auth, build_state, db, demo, retention, Config};
 use std::net::SocketAddr;
 
 use tokio::net::TcpListener;
@@ -49,14 +49,18 @@ async fn serve(config: Config) -> Result<()> {
     if state.config.retention_days > 0 {
         tracing::info!("事件只留 {} 天", state.config.retention_days);
     }
+    let pool = state.db.clone();
     retention::spawn(state.clone());
+    // 先接好停止訊號才開始收連線，剛啟動就被要求停止時也會好好收尾
+    let stopped = shutdown_signal()?;
     let listener = TcpListener::bind(&bind).await?;
     tracing::info!("網頁介面：http://{}", listener.local_addr()?);
     // 要知道連進來的 IP，收追蹤資料的流量限制才有辦法算
     let service = app(state).into_make_service_with_connect_info::<SocketAddr>();
     axum::serve(listener, service)
-        .with_graceful_shutdown(shutdown_signal())
+        .with_graceful_shutdown(stopped)
         .await?;
+    db::close(pool).await?;
     tracing::info!("已停止");
     Ok(())
 }
@@ -99,21 +103,23 @@ async fn seed_demo(config: Config) -> Result<()> {
     Ok(())
 }
 
-async fn shutdown_signal() {
-    let ctrl_c = async {
-        let _ = tokio::signal::ctrl_c().await;
-    };
-    #[cfg(unix)]
-    let terminate = async {
-        if let Ok(mut s) = tokio::signal::unix::signal(tokio::signal::unix::SignalKind::terminate())
-        {
-            s.recv().await;
+/// 呼叫當下就開始接訊號；回傳的 future 等到被要求停止才結束。
+#[cfg(unix)]
+fn shutdown_signal() -> Result<impl std::future::Future<Output = ()>> {
+    use tokio::signal::unix::{signal, SignalKind};
+    let mut interrupt = signal(SignalKind::interrupt())?;
+    let mut terminate = signal(SignalKind::terminate())?;
+    Ok(async move {
+        tokio::select! {
+            _ = interrupt.recv() => {},
+            _ = terminate.recv() => {},
         }
-    };
-    #[cfg(not(unix))]
-    let terminate = std::future::pending::<()>();
-    tokio::select! {
-        _ = ctrl_c => {},
-        _ = terminate => {},
-    }
+    })
+}
+
+#[cfg(not(unix))]
+fn shutdown_signal() -> Result<impl std::future::Future<Output = ()>> {
+    Ok(async {
+        let _ = tokio::signal::ctrl_c().await;
+    })
 }

@@ -33,7 +33,7 @@ export function EngagementAtlas({
     <section className="engagement-atlas" aria-label="身分與回訪地圖">
       <div className="engagement-heading">
         <div>
-          <span className="eyebrow">AUDIENCE OBSERVATORY / 01</span>
+          <span className="eyebrow">AUDIENCE OBSERVATORY / 回訪座標</span>
           <h2>把足跡，放回人的座標。</h2>
           <p>依最後一次造訪與目前身分，找到下一群值得了解的人。</p>
         </div>
@@ -63,7 +63,7 @@ export function EngagementAtlas({
               <span>{kind === "member" ? "IDENTIFIED" : "ANONYMOUS"}</span>
               <b>{kind === "member" ? "已辨識會員" : "匿名訪客"}</b>
               <small>
-                {kind === "member" ? "知道 email 的人" : "尚未提供 email"}
+                {kind === "member" ? "送出過會員 ID 或 email" : "還不知道是誰"}
               </small>
             </div>
             {ACTIVITY_COLUMNS.map((c) => {
@@ -142,11 +142,11 @@ export function TrafficExplorer({ daily }: { daily: Overview["daily"] }) {
     <section className="traffic-explorer card">
       <div className="traffic-heading">
         <div>
-          <span className="eyebrow">TRAFFIC PULSE / 02</span>
-          <h3>每一天的來訪訊號</h3>
+          <span className="eyebrow">TRAFFIC PULSE / 每日訊號</span>
+          <h2>每一天的來訪訊號</h2>
           <p>最近 30 天 · 依瀏覽器時區分日</p>
         </div>
-        <div className="traffic-switch" aria-label="圖表指標">
+        <div className="traffic-switch" role="group" aria-label="圖表指標">
           {(["pageviews", "visitors"] as const).map((key) => (
             <button
               key={key}
@@ -158,130 +158,124 @@ export function TrafficExplorer({ daily }: { daily: Overview["daily"] }) {
           ))}
         </div>
       </div>
-      {day ? (
-        <>
-          <div className="traffic-readout" aria-live="polite">
-            <span>
-              {day.date}{" "}
-              <small>{index === daily.length - 1 ? "今天" : "選取日期"}</small>
+      <div className="traffic-readout" aria-live="polite">
+        <span>
+          {day.date}{" "}
+          <small>{index === daily.length - 1 ? "今天" : "選取日期"}</small>
+        </span>
+        <b>
+          {num(day[metric])}
+          <small>{metric === "pageviews" ? "頁瀏覽" : "位訪客"}</small>
+        </b>
+        <span>
+          {metric === "pageviews"
+            ? `${num(day.visitors)} 位訪客`
+            : `瀏覽 ${num(day.pageviews)} 頁`}
+        </span>
+      </div>
+      <div className="traffic-plot">
+        <div className="traffic-y-axis" aria-hidden="true">
+          {[0, 0.5, 1].map((r) => (
+            <span key={r} style={{ top: `${(y(max * r) / 210) * 100}%` }}>
+              {num(max * r)}
             </span>
-            <b>
-              {num(day[metric])}
-              <small>{metric === "pageviews" ? "頁瀏覽" : "位訪客"}</small>
-            </b>
-            <span>
-              {metric === "pageviews"
-                ? `${num(day.visitors)} 位訪客`
-                : `瀏覽 ${num(day.pageviews)} 頁`}
-            </span>
-          </div>
-          <div className="traffic-plot">
-            <div className="traffic-y-axis" aria-hidden="true">
-              {[0, 0.5, 1].map((r) => (
-                <span key={r} style={{ top: `${(y(max * r) / 210) * 100}%` }}>
-                  {num(max * r)}
-                </span>
-              ))}
-            </div>
-            <svg
-              viewBox="0 0 924 210"
-              preserveAspectRatio="none"
-              aria-hidden="true"
-            >
-              <defs>
-                <linearGradient id="traffic-fill" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="0" stopColor="var(--atlas-accent)" stopOpacity=".28" />
-                  <stop offset="1" stopColor="var(--atlas-accent)" stopOpacity=".02" />
-                </linearGradient>
-              </defs>
-              {[0, 0.5, 1].map((r) => (
-                <g key={r}>
-                  <line
-                    x1="36"
-                    x2="888"
-                    y1={y(max * r)}
-                    y2={y(max * r)}
-                    stroke="currentColor"
-                    strokeOpacity=".13"
-                    strokeDasharray="3 5"
-                  />
-                </g>
-              ))}
-              <path
-                d={`${path} L${x(daily.length - 1)} 184 L${x(0)} 184 Z`}
-                fill="url(#traffic-fill)"
-              />
-              <path
-                d={path}
-                fill="none"
-                stroke="var(--atlas-accent)"
-                strokeWidth="2.5"
-                vectorEffect="non-scaling-stroke"
-              />
+          ))}
+        </div>
+        <svg
+          viewBox="0 0 924 210"
+          preserveAspectRatio="none"
+          aria-hidden="true"
+        >
+          <defs>
+            <linearGradient id="traffic-fill" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0" stopColor="var(--ui-accent)" stopOpacity=".28" />
+              <stop offset="1" stopColor="var(--ui-accent)" stopOpacity=".02" />
+            </linearGradient>
+          </defs>
+          {[0, 0.5, 1].map((r) => (
+            <g key={r}>
               <line
-                x1={x(index)}
-                x2={x(index)}
-                y1="16"
-                y2="184"
-                stroke="var(--atlas-accent)"
-                strokeDasharray="4 4"
+                x1="36"
+                x2="888"
+                y1={y(max * r)}
+                y2={y(max * r)}
+                stroke="currentColor"
+                strokeOpacity=".13"
+                strokeDasharray="3 5"
               />
-              <circle
-                cx={x(index)}
-                cy={y(day[metric])}
-                r="5"
-                fill="var(--atlas-accent)"
-                stroke="var(--atlas-paper)"
-                strokeWidth="2"
-              />
-            </svg>
-            <div className="traffic-targets">
-              {daily.map((d, i) => (
-                <button
-                  key={d.date}
-                  aria-label={`${d.date}，${num(d.pageviews)} 頁，${num(d.visitors)} 位訪客`}
-                  aria-pressed={index === i}
-                  onFocus={() => setSelected(i)}
-                  onClick={() => setSelected(i)}
-                  title={`${d.date} · ${d[metric]}`}
-                >
-                  <span />
-                </button>
-              ))}
-            </div>
-          </div>
-          <div className="traffic-axis">
-            <span>{daily[0].date.slice(5)}</span>
-            <span>拖曳或用左右鍵探索日期</span>
-            <span>{daily.at(-1)?.date.slice(5)}</span>
-          </div>
-          <input
-            className="traffic-range"
-            type="range"
-            aria-label="圖表日期"
-            aria-valuetext={day.date}
-            min={0}
-            max={daily.length - 1}
-            value={index}
-            onChange={(e) => setSelected(Number(e.target.value))}
+            </g>
+          ))}
+          <path
+            d={`${path} L${x(daily.length - 1)} 184 L${x(0)} 184 Z`}
+            fill="url(#traffic-fill)"
           />
-          <div className="traffic-note">
-            <span>
-              最高單日：{peak?.date} · {num(peak?.[metric] ?? 0)}{" "}
-              {metric === "pageviews" ? "頁" : "人"}
-            </span>
-            <span>
-              {metric === "visitors"
-                ? "同一天每人計一次；跨日人數不可相加為獨立訪客。"
-                : "僅計 pageview 事件，不含自訂事件。"}
-            </span>
-          </div>
-        </>
-      ) : (
-        <p className="traffic-empty">
-          還沒有每日資料。收到追蹤事件後，這裡會顯示來訪趨勢。
-        </p>
-      )}
+          <path
+            d={path}
+            fill="none"
+            stroke="var(--ui-accent)"
+            strokeWidth="2.5"
+            vectorEffect="non-scaling-stroke"
+          />
+          <line
+            x1={x(index)}
+            x2={x(index)}
+            y1="16"
+            y2="184"
+            stroke="var(--ui-accent)"
+            strokeDasharray="4 4"
+          />
+          <circle
+            cx={x(index)}
+            cy={y(day[metric])}
+            r="5"
+            fill="var(--ui-accent)"
+            stroke="var(--ui-surface)"
+            strokeWidth="2"
+          />
+        </svg>
+        <div className="traffic-targets">
+          {daily.map((d, i) => (
+            <button
+              key={d.date}
+              aria-label={`${d.date}，${num(d.pageviews)} 頁，${num(d.visitors)} 位訪客`}
+              aria-pressed={index === i}
+              // 鍵盤用下面的滑桿選日期，不用一天一天按 Tab
+              tabIndex={-1}
+              onFocus={() => setSelected(i)}
+              onClick={() => setSelected(i)}
+              title={`${d.date} · ${d[metric]}`}
+            >
+              <span />
+            </button>
+          ))}
+        </div>
+      </div>
+      <div className="traffic-axis">
+        <span>{daily[0].date.slice(5)}</span>
+        <span>拖曳或用左右鍵探索日期</span>
+        <span>{daily.at(-1)?.date.slice(5)}</span>
+      </div>
+      <input
+        className="traffic-range"
+        type="range"
+        aria-label="圖表日期"
+        aria-valuetext={day.date}
+        min={0}
+        max={daily.length - 1}
+        value={index}
+        onChange={(e) => setSelected(Number(e.target.value))}
+      />
+      <div className="traffic-note">
+        <span>
+          最高單日：{peak?.date} · {num(peak?.[metric] ?? 0)}{" "}
+          {metric === "pageviews" ? "頁" : "人"}
+        </span>
+        <span>
+          {metric === "visitors"
+            ? "同一天每人計一次；跨日人數不可相加為獨立訪客。"
+            : "僅計 pageview 事件，不含自訂事件。"}
+        </span>
+      </div>
     </section>
   );
 }

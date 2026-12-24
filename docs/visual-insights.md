@@ -1,5 +1,7 @@
 # Visual insights
 
+> **Historical record.** This describes the design when it was written. For the current screens see the [README tour](../README.md#tour).
+
 An engagement atlas: current identity × last-seen cohorts, linked to matching people/CSV filters, plus a keyboard-accessible daily traffic explorer. Cohorts describe current state, not conversion or journey transitions; daily unique visitors are never summed as period uniques.
 
 Use existing React, React Router, CSS and SVG; inspected the existing query, hooks and routing APIs. No chart dependency is needed. Keep useful existing pages and administration workflows.
@@ -26,7 +28,7 @@ All drilldowns are ordinary links with shareable query parameters. Chart values 
 
 ## Data definitions
 
-Current `email != ''` means identified member. Activity uses the current `last_seen`: recent ≤ 7 days, cooling > 7 and ≤ 30 days, dormant > 30 days. These groups are exhaustive and mutually exclusive, subject to the site's retained data; aggregate and list/export share the same SQL predicate. Percentages use all people at the current site. Bubble area scales with cohort size (the radius is proportional to the square root); outline guides are decorative. This is a current-state map, not a conversion funnel or historical transition model. The seeded demo has no dormant people, so those cells correctly show zero.
+A current `user_id` or email means identified member (`email != '' OR user_id != ''`). Activity uses the current `last_seen`: recent ≤ 7 days, cooling > 7 and ≤ 30 days, dormant > 30 days. These groups are exhaustive and mutually exclusive, subject to the site's retained data; aggregate and list/export share the same SQL predicate. Percentages use all people at the current site. Bubble area scales with cohort size (the radius is proportional to the square root); outline guides are decorative. This is a current-state map, not a conversion funnel or historical transition model. The seeded demo has no dormant people, so those cells correctly show zero.
 
 Daily pageviews count pageview events. Daily visitors are unique within a local calendar day and are never summed into period uniques. The chart uses one selected metric and one labeled scale at a time; its date selector also shows the other metric for that day. Counts can change as live time advances or data is retained/deleted.
 

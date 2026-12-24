@@ -6,6 +6,7 @@ import { useRef, useState } from "react";
 import { ErrorBanner, Spinner } from "../components/ui";
 import { useApp } from "../context";
 import { errorText } from "../lib/hooks";
+import { DISPLAY_NAME_ERROR, DISPLAY_NAME_MAX, USERNAME_ERROR, USERNAME_HINT, USERNAME_MAX, displayNameOk, usernameOk } from "../lib/accountRules";
 import { PASSWORD_ERROR, PASSWORD_HINT, passwordOk } from "../lib/passwordRules";
 
 /** Shared themed account surface; lifecycle is owned by the route pages. */
@@ -23,9 +24,9 @@ export function AuthScreen({ setupRequired, children }: { setupRequired: boolean
     if (submitting.current) return;
     setError(null);
     if (setupRequired) {
-      if (!/^[a-zA-Z0-9._-]{3,32}$/.test(username.trim())) { setError("帳號要 3 到 32 個字元，只能用英數字和 _ . -"); return; }
+      if (!usernameOk(username.trim())) { setError(USERNAME_ERROR); return; }
       if (!passwordOk(password)) { setError(PASSWORD_ERROR); return; }
-      if ([...displayName.trim()].length > 40) { setError("顯示名稱最多 40 個字元"); return; }
+      if (!displayNameOk(displayName.trim())) { setError(DISPLAY_NAME_ERROR); return; }
       if (password !== confirmation) { setError("兩次輸入的密碼不一致"); return; }
     }
     submitting.current = true;
@@ -94,7 +95,7 @@ export function AuthScreen({ setupRequired, children }: { setupRequired: boolean
       </section>
       <div className="atlas-login-form">
         {children ?? <form
-          className="card w-full max-w-sm p-6"
+          className="w-full max-w-sm"
           aria-busy={busy}
           onSubmit={(e) => {
             e.preventDefault();
@@ -104,7 +105,7 @@ export function AuthScreen({ setupRequired, children }: { setupRequired: boolean
           <div className="mb-6 flex items-center gap-3">
             <img src="/favicon.svg" alt="" className="size-10" />
             <div>
-              <h1 className="font-semibold tracking-tight">{setupRequired ? "建立第一位管理員" : "Lite CDP"}</h1>
+              <h1>{setupRequired ? "建立第一位管理員" : "Lite CDP"}</h1>
               <p className="text-xs text-zinc-500 dark:text-zinc-400">
                 {setupRequired
                   ? "首次啟用 / FIRST LOGIN"
@@ -125,18 +126,20 @@ export function AuthScreen({ setupRequired, children }: { setupRequired: boolean
             className="input"
             autoComplete="username"
             autoFocus
+            maxLength={USERNAME_MAX}
             value={username}
             onChange={(e) => setUsername(e.target.value)}
           />
           {setupRequired && (
             <>
-              <p className="hint">3 到 32 個字元：英文字母、數字、. _ -</p>
+              <p className="hint">{USERNAME_HINT}</p>
               <label className="label mt-3" htmlFor="login-display-name">
                 顯示名稱
               </label>
               <input
                 id="login-display-name"
                 className="input"
+                maxLength={DISPLAY_NAME_MAX}
                 placeholder="其他人看到的名字，可以不填"
                 value={displayName}
                 onChange={(e) => setDisplayName(e.target.value)}
@@ -165,7 +168,7 @@ export function AuthScreen({ setupRequired, children }: { setupRequired: boolean
             </div>
           )}
           <button
-            className="btn btn-primary mt-5 w-full py-2"
+            className="btn btn-primary mt-5 w-full"
             type="submit"
             disabled={busy || !username.trim() || !password || (setupRequired && !confirmation)}
           >
@@ -178,11 +181,7 @@ export function AuthScreen({ setupRequired, children }: { setupRequired: boolean
             )}
             {setupRequired ? "建立管理員" : "登入"}
           </button>
-          <p className="mt-4 text-xs text-zinc-500 dark:text-zinc-400">
-            {setupRequired
-              ? "這個帳號可以新增網站和其他帳號。之後這個畫面就不會再出現。"
-              : "沒有帳號或忘記密碼，請找管理員。"}
-          </p>
+          {setupRequired && <p className="hint mt-4">這個帳號可以新增網站和其他帳號。之後這個畫面就不會再出現。</p>}
           {!setupRequired && <><RegistrationNotice /><RegistrationLoginLink /><ProviderButtons/></>}
         </form>}
         <p className="login-footer">YOUR DATA. YOUR CUSTOMER STORIES.</p>

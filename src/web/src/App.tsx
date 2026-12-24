@@ -1,31 +1,36 @@
-import { Register } from "./pages/Register";
-import { Connections } from "./access/Connections";
-import { Authorize } from "./access/Authorize";
+import { lazy } from "react";
 import { ContinueAuthorization } from "./access/ContinueAuthorization";
 import { safeAuthorizeNext, providerErrorMessage } from "./access/navigation";
 import { Globe } from "lucide-react";
 import { Link, Navigate, Route, Routes, useLocation } from "react-router";
-import { Layout, PageBody, SiteScope, useSites } from "./components/Layout";
+import { Layout, PageBody, SiteScope, lastSiteId, useSites } from "./components/Layout";
+import { LoadBoundary } from "./components/LoadBoundary";
 import { Empty, ErrorBanner, Loading } from "./components/ui";
 import { useApp, useUser } from "./context";
-import { Install } from "./pages/Install";
 import { Labels } from "./pages/Labels";
 import { Login } from "./pages/Login";
 import { FirstLogin } from "./pages/FirstLogin";
 import { OverviewPage } from "./pages/Overview";
 import { Pages } from "./pages/Pages";
 import { People } from "./pages/People";
-import { PersonPage } from "./pages/Person";
-import { SegmentEditor } from "./pages/SegmentEditor";
 import { Segments } from "./pages/Segments";
-import { Settings } from "./pages/Settings";
 import { Sites } from "./pages/Sites";
 
-/** 首頁：有網站就直接進第一個的總覽。 */
+// 不是每次都會打開的頁面，用到才下載
+const Authorize = lazy(() => import("./access/Authorize").then((m) => ({ default: m.Authorize })));
+const Connections = lazy(() => import("./access/Connections").then((m) => ({ default: m.Connections })));
+const Install = lazy(() => import("./pages/Install").then((m) => ({ default: m.Install })));
+const PersonPage = lazy(() => import("./pages/Person").then((m) => ({ default: m.PersonPage })));
+const Register = lazy(() => import("./pages/Register").then((m) => ({ default: m.Register })));
+const SegmentEditor = lazy(() => import("./pages/SegmentEditor").then((m) => ({ default: m.SegmentEditor })));
+const Settings = lazy(() => import("./pages/Settings").then((m) => ({ default: m.Settings })));
+
+/** 首頁：回到上次看的網站；沒有紀錄（或已經看不到）就進第一個。 */
 function Home() {
   const { sites } = useSites();
   const admin = useUser().role === "admin";
-  if (sites.length > 0) return <Navigate to={`/s/${sites[0].id}/overview`} replace />;
+  const site = sites.find((s) => s.id === lastSiteId()) ?? sites[0];
+  if (site) return <Navigate to={`/s/${site.id}/overview`} replace />;
   return (
     <PageBody>
       <div className="card">
@@ -59,7 +64,7 @@ export function App() {
       </div>
     );
   }
-  if (!auth.user && !auth.setup_required && location.pathname === "/register") return <Register />;
+  if (!auth.user && !auth.setup_required && location.pathname === "/register") return <LoadBoundary at="/register"><Register /></LoadBoundary>;
   if (!auth.user) {
     const path = auth.setup_required ? "/first-login" : "/login";
     const params = new URLSearchParams();
@@ -77,7 +82,7 @@ export function App() {
   if (["/login", "/first-login", "/register"].includes(location.pathname)) return <Navigate to="/" replace />;
   return (
     <Routes>
-      <Route path="access/authorize" element={<Authorize/>}/>
+      <Route path="access/authorize" element={<LoadBoundary at="authorize"><Authorize/></LoadBoundary>}/>
       <Route element={<Layout />}>
         <Route path="connections" element={<PageBody><Connections isAdmin={auth.user.role === "admin"}/></PageBody>}/>
         <Route index element={<Home />} />

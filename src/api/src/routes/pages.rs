@@ -79,8 +79,11 @@ pub async fn list(
     qb.push(" GROUP BY path ORDER BY pageviews DESC, path LIMIT 200");
     let rows: Vec<PageRow> = qb.build_query_as().fetch_all(&state.db).await?;
 
-    let mut conn = state.db.acquire().await?;
-    let rules = labels::site_rules(&mut conn, site_id).await?;
+    // 用完就還；拿著一條連線再去要另一條，同時幾個請求就會把連線池卡死
+    let rules = {
+        let mut conn = state.db.acquire().await?;
+        labels::site_rules(&mut conn, site_id).await?
+    };
     let chips = LabelChip::of_site(&state, site_id).await?;
     let pages = rows
         .into_iter()

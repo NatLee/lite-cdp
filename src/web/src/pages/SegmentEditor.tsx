@@ -4,10 +4,11 @@ import { Link, useNavigate, useParams } from "react-router";
 import { api } from "../api";
 import { PageBody, useSite } from "../components/Layout";
 import { CardHeader, LabelChips, PersonLink } from "../components/people";
-import { Dialog, ErrorBanner, Loading, PageHeader, Spinner, useToast } from "../components/ui";
+import { ErrorBanner, Loading, NumberInput, PageHeader, Refreshing, Spinner, useConfirm, useToast } from "../components/ui";
 import { FIELDS, FIELD_LABEL, GROUPS, GROUP_LABEL, KIND_LABEL, num, timeAgo } from "../lib/format";
 import { errorText, useAsync, useDebounced } from "../lib/hooks";
-import type { Condition, ConditionField, Label, PersonKind, RuleGroup, SegmentPreview, SegmentRules } from "../types";
+import { useUnsavedGuard } from "../lib/unsaved";
+import type { Condition, ConditionField, Label, PersonKind, RuleGroup, Segment, SegmentPreview, SegmentRules } from "../types";
 
 const KINDS: PersonKind[] = ["all", "member", "anonymous"];
 const EMPTY: SegmentRules = { must: [], should: [], must_not: [] };
@@ -88,13 +89,13 @@ function ConditionRow({
         />
       ) : (
         <div className="flex min-w-0 flex-1 items-center gap-2">
-          <input
+          <NumberInput
             className="input w-28"
-            type="number"
             min={1}
+            max={condition.field === "min_pageviews" ? 1_000_000 : 3650}
             aria-label={`${label}的數字`}
-            value={condition.value}
-            onChange={(e) => onChange({ field: condition.field, value: Math.max(1, Number(e.target.value) || 1) } as Condition)}
+            value={condition.value as number}
+            onChange={(value) => onChange({ field: condition.field, value } as Condition)}
           />
           <span className="text-sm text-zinc-500 dark:text-zinc-400">{condition.field === "min_pageviews" ? "頁" : "天"}</span>
         </div>
@@ -106,10 +107,22 @@ function ConditionRow({
   );
 }
 
-function Preview({ siteId, preview, error, idle }: { siteId: number; preview?: SegmentPreview | null; error: string | null; idle: boolean }) {
+function Preview({
+  siteId,
+  preview,
+  error,
+  idle,
+  loading,
+}: {
+  siteId: number;
+  preview?: SegmentPreview | null;
+  error: string | null;
+  idle: boolean;
+  loading: boolean;
+}) {
   return (
     <section className="card lg:sticky lg:top-6">
-      <CardHeader title="現在符合的人" hint="改條件會馬上重算" />
+      <CardHeader title="現在符合的人" hint={loading && preview ? "正在重算…" : "改條件會馬上重算"} />
       {error && (
         <div className="p-4">
           <ErrorBanner message={error} />
@@ -125,8 +138,8 @@ function Preview({ siteId, preview, error, idle }: { siteId: number; preview?: S
           <Loading />
         </div>
       )}
-      {!idle && preview && (
-        <>
+      {!idle && !error && preview && (
+        <Refreshing active={loading}>
           <div className="px-4 py-4 sm:px-5">
             <p className="flex items-baseline gap-2" aria-live="polite">
               <Users className="size-4 self-center text-zinc-400" />
@@ -159,7 +172,7 @@ function Preview({ siteId, preview, error, idle }: { siteId: number; preview?: S
               ))}
             </ul>
           )}
-        </>
+        </Refreshing>
       )}
     </section>
   );
@@ -174,7 +187,12 @@ export function SegmentEditor() {
   const toast = useToast();
 
   const labels = useAsync(() => api.labels(site.id), [site.id]);
-  const existing = useAsync(() => (segmentId ? api.segment(site.id, segmentId) : Promise.resolve(null)), [site.id, segmentId]);
+  // 剛建立的分群直接用伺服器回來的那一份，不用整頁重新載入
+  const [created, setCreated] = useState<Segment | null>(null);
+  const existing = useAsync(
+    () => (segmentId === null ? Promise.resolve(null) : created?.id === segmentId ? Promise.resolve(created) : api.segment(site.id, segmentId)),
+    [site.id, segmentId],
+  );
 
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
@@ -182,7 +200,7 @@ export function SegmentEditor() {
   const [rules, setRules] = useState<SegmentRules>(EMPTY);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [confirming, setConfirming] = useState(false);
+  const { ask, dialog } = useConfirm();
 
   useEffect(() => {
     const segment = existing.data;
@@ -196,7 +214,8 @@ export function SegmentEditor() {
   // 停一下才重算，免得每打一個字就問一次
   const draft = useDebounced(JSON.stringify({ kind, rules: clean(rules) }), 300);
   // 伺服器不接受「所有人、沒有任何條件」；這種草稿不送，也等存好的分群載入後才算
-  const loaded = segmentId === null || Boolean(existing.data);
+  const saved = [existing.data, created].find((s) => s && s.id === segmentId) ?? null;
+  const loaded = segmentId === null || saved !== null;
   const idle = (() => {
     const { kind, rules } = JSON.parse(draft) as { kind: PersonKind; rules: SegmentRules };
     return kind === "all" && rules.must.length + rules.should.length + rules.must_not.length === 0;
@@ -207,20 +226,33 @@ export function SegmentEditor() {
     return api.previewSegment(site.id, kind, rules);
   }, [site.id, draft, loaded, idle]);
 
+  const input = { name: name.trim(), description: description.trim(), kind, rules: clean(rules) };
+  const dirty =
+    loaded &&
+    JSON.stringify(input) !==
+      JSON.stringify(
+        saved
+          ? { name: saved.name, description: saved.description, kind: saved.kind, rules: clean(saved.rules) }
+          : { name: "", description: "", kind: "all", rules: EMPTY },
+      );
+  const guard = useUnsavedGuard(dirty);
+  const empty = kind === "all" && input.rules.must.length + input.rules.should.length + input.rules.must_not.length === 0;
+
   const change = (group: RuleGroup, next: Condition[]) => setRules((current) => ({ ...current, [group]: next }));
 
   const save = async () => {
     setBusy(true);
     setError(null);
-    const input = { name: name.trim(), description: description.trim(), kind, rules: clean(rules) };
     try {
       if (segmentId) {
-        await api.updateSegment(site.id, segmentId, input);
+        existing.setData(await api.updateSegment(site.id, segmentId, input));
         toast("分群存好了");
       } else {
-        const created = await api.createSegment(site.id, input);
-        toast(`建立了分群「${created.name}」`);
-        navigate(`${base}/segments/${created.id}`, { replace: true });
+        const segment = await api.createSegment(site.id, input);
+        setCreated(segment);
+        toast(`建立了分群「${segment.name}」`);
+        guard.leave();
+        navigate(`${base}/segments/${segment.id}`, { replace: true });
       }
     } catch (e) {
       setError(errorText(e));
@@ -229,28 +261,28 @@ export function SegmentEditor() {
     }
   };
 
-  const remove = async () => {
-    if (!segmentId) return;
-    setBusy(true);
-    try {
-      await api.deleteSegment(site.id, segmentId);
-      toast("分群刪掉了");
-      navigate(`${base}/segments`);
-    } catch (e) {
-      toast(errorText(e), "error");
-      setBusy(false);
-    }
-  };
+  const remove = () =>
+    ask({
+      title: `刪除分群「${saved?.name ?? ""}」？`,
+      body: "只會刪掉這組條件，裡面的人和他們的紀錄都還在。",
+      action: "刪除",
+      run: async () => {
+        if (!segmentId) return;
+        await api.deleteSegment(site.id, segmentId);
+        toast("分群刪掉了");
+        guard.leave();
+        navigate(`${base}/segments`);
+      },
+    });
 
-  const ready = segmentId === null || existing.data;
 
   return (
     <PageBody>
-      <Link to={`${base}/segments`} className="mb-4 inline-flex items-center gap-1 text-sm text-zinc-500 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-zinc-100">
+      <Link to={`${base}/segments`} className="back-link">
         <ArrowLeft className="size-4" /> 分群
       </Link>
       <PageHeader
-        title={segmentId ? (existing.data?.name ?? "分群") : "新增分群"}
+        title={segmentId ? (saved?.name ?? "分群") : "新增分群"}
         subtitle="三組條件一起算：上面每一條都要符合，中間至少一條，下面的一條都不行。"
         actions={
           segmentId !== null && (
@@ -258,7 +290,7 @@ export function SegmentEditor() {
               <Link className="btn btn-secondary" to={`${base}/people?segment_id=${segmentId}`}>
                 <Users className="size-4" /> 看名單
               </Link>
-              <button className="btn btn-secondary" aria-label="刪除分群" onClick={() => setConfirming(true)}>
+              <button className="btn btn-secondary" aria-label="刪除分群" onClick={remove}>
                 <Trash2 className="size-4" />
               </button>
             </>
@@ -266,8 +298,8 @@ export function SegmentEditor() {
         }
       />
       {existing.error && <ErrorBanner message={existing.error} />}
-      {!ready && !existing.error && <Loading />}
-      {ready && (
+      {!loaded && !existing.error && <Loading />}
+      {loaded && (
         <div className="grid items-start gap-4 lg:grid-cols-5">
           <div className="flex flex-col gap-4 lg:col-span-3">
             <section className="card flex flex-col gap-3 p-4 sm:p-5">
@@ -328,7 +360,7 @@ export function SegmentEditor() {
                   actions={
                     <button
                       type="button"
-                      className="btn btn-ghost px-2 py-1 text-xs"
+                      className="btn btn-ghost btn-sm"
                       disabled={rules[group].length >= 10}
                       onClick={() => change(group, [...rules[group], blank(labels.data?.length ? "label" : "seen_within", labels.data ?? [])])}
                     >
@@ -337,7 +369,7 @@ export function SegmentEditor() {
                   }
                 />
                 {rules[group].length === 0 ? (
-                  <p className="px-4 py-5 text-center text-sm text-zinc-500 sm:px-5 dark:text-zinc-400">沒有條件。</p>
+                  <p className="px-4 py-3 text-sm text-zinc-500 sm:px-5 dark:text-zinc-400">沒有條件。</p>
                 ) : (
                   <div className="flex flex-col gap-2 p-4 sm:p-5">
                     {rules[group].map((condition, index) => (
@@ -355,38 +387,34 @@ export function SegmentEditor() {
               </section>
             ))}
 
-            {error && <ErrorBanner message={error} />}
-            <div className="flex gap-2">
-              <button className="btn btn-primary" disabled={busy || !name.trim()} onClick={() => void save()}>
-                {busy && <Spinner />} {segmentId ? "儲存" : "建立分群"}
-              </button>
-              <Link className="btn btn-secondary" to={`${base}/segments`}>
-                取消
-              </Link>
+            <div className="save-bar card">
+              {error && <ErrorBanner message={error} />}
+              <div className="form-footer">
+                <button className="btn btn-primary" disabled={busy || !name.trim() || empty} onClick={() => void save()}>
+                  {busy && <Spinner />} {segmentId ? "儲存" : "建立分群"}
+                </button>
+                <Link className="btn btn-secondary" to={`${base}/segments`}>
+                  取消
+                </Link>
+                <span role="status">
+                  {empty
+                    ? "對象是「所有人」時，至少要有一個條件。"
+                    : !name.trim()
+                      ? "取個名稱就可以儲存。"
+                      : dirty
+                        ? "有尚未儲存的變更"
+                        : ""}
+                </span>
+              </div>
             </div>
           </div>
           <div className="lg:col-span-2">
-            <Preview siteId={site.id} preview={preview.data} error={preview.error} idle={loaded && idle} />
+            <Preview siteId={site.id} preview={preview.data} error={preview.error} idle={loaded && idle} loading={preview.loading} />
           </div>
         </div>
       )}
-      <Dialog
-        open={confirming}
-        title="刪除這個分群？"
-        onClose={() => setConfirming(false)}
-        footer={
-          <>
-            <button className="btn btn-secondary" onClick={() => setConfirming(false)}>
-              取消
-            </button>
-            <button className="btn btn-danger" disabled={busy} onClick={() => void remove()}>
-              {busy && <Spinner />} 刪除
-            </button>
-          </>
-        }
-      >
-        <p className="text-sm text-zinc-600 dark:text-zinc-300">只會刪掉這組條件，裡面的人和他們的紀錄都還在。</p>
-      </Dialog>
+      {dialog}
+      {guard.dialog}
     </PageBody>
   );
 }

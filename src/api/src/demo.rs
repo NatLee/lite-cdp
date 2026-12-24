@@ -434,6 +434,7 @@ async fn replay(
                 } else {
                     None
                 },
+                rejected: Vec::new(),
             };
             let stamp = db::format_time(at.min(now));
             ingest::store_in(tx, site_id, &batch, visitor.user_agent, &stamp).await?;
@@ -524,6 +525,7 @@ async fn seed_site(
                 name: Some(format!("{surname}{given}")),
                 account: Some(format!("M-{:04}", 1000 + index)),
                 traits,
+                unusable_subject: false,
             })
         } else {
             None

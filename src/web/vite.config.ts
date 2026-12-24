@@ -28,6 +28,8 @@ export default defineConfig({
     environment: "jsdom",
     globals: true,
     setupFiles: ["./src/test/setup.ts"],
+    // 要比 setup.ts 的 asyncUtilTimeout 長，找不到元素時才看得到是哪一個
+    testTimeout: 15_000,
     css: false,
   },
 });

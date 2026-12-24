@@ -1,0 +1,170 @@
+/*
+ * The one place that decides colour, radius and shadow for both themes.
+ * Light mode is light end to end: header, journey instrument, story panels
+ * and code all use the light values below; html.dark gives the same tokens
+ * dark values. Never hard-code a dark surface.
+ * Contrast on white: ink 17.5:1, --ui-muted 6.2:1,
+ * --ui-accent 7.2:1 (6.1:1 on --ui-panel-active). Lime (--ui-lime) is a
+ * fill or highlight only; text on it uses --ui-on-lime (12.2:1).
+ */
+@theme {
+  --font-sans: "Avenir Next", "Noto Sans TC Variable", sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+
+  --color-brand-50: #f4f6e8;
+  --color-brand-100: #e9efce;
+  --color-brand-200: #d5e2a2;
+  --color-brand-300: #c7e45b;
+  --color-brand-400: #acc83e;
+  --color-brand-500: #849e1e;
+  --color-brand-600: #596d00;
+  --color-brand-700: #435300;
+  --color-brand-800: #344000;
+  --color-brand-900: #293200;
+  --color-brand-950: #181e00;
+
+  --color-zinc-50: #f4f5ef;
+  --color-zinc-100: #eceee6;
+  --color-zinc-200: #e1e4d9;
+  --color-zinc-300: #cdd2c2;
+  --color-zinc-400: #8d9681;
+  --color-zinc-500: #646d59;
+  --color-zinc-600: #515947;
+  --color-zinc-700: #3e4536;
+  --color-zinc-800: #2b3026;
+  --color-zinc-900: #1b1f18;
+  --color-zinc-950: #101211;
+}
+:root {
+  --ui-bg: #f5f6f1;
+  --ui-surface: #ffffff;
+  --ui-surface-2: #f1f3ec;
+  --ui-placeholder: #6e7763;
+  --ui-rule: #e1e4d9;
+  --ui-rule-strong: #cdd2c2;
+  --ui-ink: #171b14;
+  --ui-muted: #5b6451;
+  /* deep olive for text and lines on light surfaces */
+  --ui-accent: #4b5e00;
+  --ui-accent-soft: #eef3d6;
+  --ui-lime: #c7e45b;
+  --ui-on-lime: #171b14;
+  --ui-shadow: 0 1px 2px rgb(23 27 20 / 0.05);
+  --ui-radius: 12px;
+  --ui-radius-sm: 8px;
+
+  /* header and navigation */
+  --ui-chrome: #ffffff;
+  --ui-chrome-rule: #e1e4d9;
+  --ui-chrome-ink: #171b14;
+  --ui-chrome-text: #3e4536;
+  --ui-chrome-muted: #5b6451;
+  --ui-chrome-brand: #4b5e00;
+  --ui-chrome-field: #ffffff;
+  --ui-chrome-field-rule: #cdd2c2;
+  --ui-chrome-track: #f1f3ec;
+  --ui-chrome-chip: #ffffff;
+  --ui-chrome-hover: #f1f3ec;
+  --ui-chrome-hover-ink: #171b14;
+  --ui-chrome-active: #eef3d6;
+  --ui-chrome-active-ink: #3d4d00;
+
+  /* journey instrument */
+  --ui-panel: #ffffff;
+  --ui-panel-side: #f7f8f3;
+  --ui-panel-rule: #e1e4d9;
+  --ui-panel-grid: #cdd2c2;
+  --ui-panel-ink: #171b14;
+  --ui-panel-text: #3e4536;
+  --ui-panel-muted: #5b6451;
+  --ui-panel-field: #ffffff;
+  --ui-panel-field-rule: #cdd2c2;
+  --ui-panel-hover: #eef0e7;
+  --ui-panel-active: #e9efd0;
+  --ui-panel-active-ink: #171b14;
+  --ui-node: #ffffff;
+  --ui-node-active: #c7e45b;
+  --ui-node-active-ink: #171b14;
+  --ui-scrollbar: #cdd2c2;
+
+  /* install hero and sign-in story */
+  --ui-story: #eef2e3;
+  --ui-story-rule: #d9dfca;
+  --ui-story-card: #ffffff;
+  --ui-story-line: #b9c0af;
+  --ui-story-dot: #ffffff;
+  --ui-story-kicker: #4b5e00;
+  --ui-idle: #7a836c;
+
+  /* code samples */
+  --ui-code: #f6f7f2;
+  --ui-code-rule: #e1e4d9;
+  --ui-code-ink: #26301a;
+  --ui-code-button: #ffffff;
+  --ui-code-button-rule: #cdd2c2;
+}
+html.dark {
+  --ui-bg: #111310;
+  --ui-surface: #1a1d18;
+  --ui-surface-2: #22261f;
+  --ui-placeholder: #929a85;
+  --ui-rule: #2f3429;
+  --ui-rule-strong: #454b3d;
+  --ui-ink: #f1f3ea;
+  --ui-muted: #b0b8a3;
+  --ui-accent: #c7e45b;
+  --ui-accent-soft: #2a311c;
+  --ui-on-lime: #101211;
+  --ui-shadow: none;
+
+  --ui-chrome: #171a15;
+  --ui-chrome-rule: #2c3125;
+  --ui-chrome-ink: #f4f5ef;
+  --ui-chrome-text: #c9cfbd;
+  --ui-chrome-muted: #b3bba6;
+  --ui-chrome-brand: #c7e45b;
+  --ui-chrome-field: #23271f;
+  --ui-chrome-field-rule: #333929;
+  --ui-chrome-track: #23271f;
+  --ui-chrome-chip: #3a4130;
+  --ui-chrome-hover: #23271f;
+  --ui-chrome-hover-ink: #ffffff;
+  --ui-chrome-active: #2f3624;
+  --ui-chrome-active-ink: #e7f7a6;
+
+  --ui-panel: #1a1d18;
+  --ui-panel-side: transparent;
+  --ui-panel-rule: #333929;
+  --ui-panel-grid: #454a40;
+  --ui-panel-ink: #f4f5ef;
+  --ui-panel-text: #d9ddcf;
+  --ui-panel-muted: #b4bba8;
+  --ui-panel-field: #22261f;
+  --ui-panel-field-rule: #333929;
+  --ui-panel-hover: #22261f;
+  --ui-panel-active: #2f3624;
+  --ui-panel-active-ink: #ffffff;
+  --ui-node: #101211;
+  --ui-node-active: #b4bba8;
+  --ui-node-active-ink: #20231f;
+  --ui-scrollbar: #454b3d;
+
+  --ui-story: #171a15;
+  --ui-story-rule: #333929;
+  --ui-story-card: #1f231c;
+  --ui-story-line: #5d6650;
+  --ui-story-dot: #171a15;
+  --ui-story-kicker: #b4bba8;
+  --ui-idle: #818978;
+
+  --ui-code: #171a15;
+  --ui-code-rule: #333929;
+  --ui-code-ink: #e9efce;
+  --ui-code-button: #23271f;
+  --ui-code-button-rule: #454b3d;
+
+  --color-zinc-700: #454b3d;
+  --color-zinc-800: #2f3429;
+  --color-zinc-900: #1a1d18;
+  --color-zinc-950: #111310;
+}

@@ -18,9 +18,9 @@ pub struct Config {
     pub public_origin: Option<String>,
     /// 登入 cookie 要不要加 `Secure`。沒設定時看 `CDP_PUBLIC_URL` 是不是 https。
     pub cookie_secure: bool,
-    /// 前面有反向代理時設成 true，才會從 `X-Forwarded-For` 讀訪客的 IP。
-    pub trust_proxy: bool,
-    /// 同一個 IP 每分鐘最多送幾次追蹤資料；0 是不限制。
+    /// 前面有幾層可信任的反向代理（`ACCESS_TRUSTED_PROXIES`），用來判斷對方的位址。
+    pub clients: access_kit::ClientResolver,
+    /// 同一個位址每分鐘最多送幾次追蹤資料；0 是不限制。
     pub rate_limit: u32,
     /// 事件留幾天；0 是不刪。
     pub retention_days: u32,
@@ -57,7 +57,9 @@ impl Config {
             public_origin: public_url.as_deref().and_then(origin_of),
             public_url,
             cookie_secure,
-            trust_proxy: var("CDP_TRUST_PROXY").is_some_and(|v| truthy(&v)),
+            clients: access_kit::ClientResolver::from_env().map_err(|_| {
+                anyhow::anyhow!("ACCESS_TRUSTED_PROXIES must be a whole number from 0 to 8")
+            })?,
             rate_limit: parse_var("CDP_RATE_LIMIT", 600)?,
             retention_days: parse_var("CDP_RETENTION_DAYS", 0)?,
         })

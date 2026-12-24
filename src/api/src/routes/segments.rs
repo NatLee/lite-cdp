@@ -36,7 +36,7 @@ pub struct Segment {
     id: i64,
     name: String,
     description: String,
-    /// `all`：所有人；`member`：知道 email 的；`anonymous`：還不知道是誰的
+    /// `all`：所有人；`member`：有 `user_id` 或 email 的；`anonymous`：兩者都沒有的
     kind: String,
     rules: Rules,
     /// 現在符合的人數

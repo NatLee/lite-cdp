@@ -3,7 +3,7 @@ use std::{path::Path, time::Duration};
 use anyhow::{Context, Result};
 use sqlx::{
     sqlite::{SqliteConnectOptions, SqliteJournalMode, SqlitePoolOptions},
-    SqlitePool,
+    ConnectOptions, Connection, SqlitePool,
 };
 
 pub async fn connect(path: &Path) -> Result<SqlitePool> {
@@ -29,6 +29,18 @@ pub async fn connect(path: &Path) -> Result<SqlitePool> {
         .await
         .context("資料庫 migration 失敗")?;
     Ok(pool)
+}
+
+/// 停機時用：關掉所有連線，並把 WAL 併回主檔，留下單一完整的資料庫檔案。
+pub async fn close(pool: SqlitePool) -> sqlx::Result<()> {
+    let options = pool.connect_options();
+    pool.close().await;
+    // SQLite 只在最後一條連線關閉時自動合併，好幾條同時關的話誰都不算最後一條，所以明確做一次
+    let mut last = options.connect().await?;
+    sqlx::query("PRAGMA wal_checkpoint(TRUNCATE)")
+        .execute(&mut last)
+        .await?;
+    last.close().await
 }
 
 /// 現在的 UTC 時間（RFC 3339，到秒）。

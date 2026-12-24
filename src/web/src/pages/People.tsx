@@ -1,12 +1,13 @@
 import { Download, Search, Users, X } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect } from "react";
 import { useSearchParams } from "react-router";
 import { api } from "../api";
 import { PageBody, useSite } from "../components/Layout";
 import { LabelChips, Pagination, PersonLink } from "../components/people";
-import { Empty, ErrorBanner, Loading, PageHeader } from "../components/ui";
+import { Empty, ErrorBanner, Loading, PageHeader, Refreshing } from "../components/ui";
+import { useApp } from "../context";
 import { dateTime, num, timeAgo } from "../lib/format";
-import { useAsync, useDebounced } from "../lib/hooks";
+import { useAsync, useSearchText } from "../lib/hooks";
 import type { Activity, PeopleFilter, PeopleSort, PersonKind } from "../types";
 
 const PER_PAGE = 25;
@@ -25,6 +26,7 @@ const SORTS: { value: PeopleSort; label: string }[] = [
 
 export function People() {
   const site = useSite();
+  const { meta } = useApp();
   const [params, setParams] = useSearchParams();
   const activity = (params.get("activity") || undefined) as
     | Activity
@@ -34,10 +36,6 @@ export function People() {
   const segmentId = Number(params.get("segment_id")) || undefined;
   const sort = (params.get("sort") ?? "last_seen") as PeopleSort;
   const page = Math.max(1, Number(params.get("page")) || 1);
-
-  // 搜尋框自己記著正在打的字，停一下才寫進網址
-  const [search, setSearch] = useState(params.get("q") ?? "");
-  const q = useDebounced(search.trim(), 300);
 
   /** 改篩選條件：寫進網址（重新整理、分享連結都還在），並回到第一頁。 */
   const set = (changes: Record<string, string | undefined>) =>
@@ -54,10 +52,7 @@ export function People() {
       { replace: true },
     );
 
-  useEffect(() => {
-    if (q !== (params.get("q") ?? "")) set({ q: q || undefined });
-    // 只在打完字的時候同步
-  }, [q]);
+  const [search, setSearch] = useSearchText(params.get("q") ?? "", (q) => set({ q: q || undefined }));
 
   const filter: PeopleFilter = {
     activity,
@@ -82,6 +77,13 @@ export function People() {
     activity || kind !== "all" || filter.q || labelId || segmentId,
   );
   const segment = segments.data?.find((s) => s.id === segmentId);
+  const pages = Math.ceil(total / PER_PAGE);
+  // 篩選完只剩幾頁、網址卻停在後面：回到最後一頁，不要顯示「沒有人」
+  useEffect(() => {
+    if (list.data && !list.loading && total > 0 && page > pages) set({ page: String(pages) });
+  }, [list.data, list.loading, page, pages]);
+  const exportLimit = meta?.export_limit ?? 0;
+  const tooMany = exportLimit > 0 && total > exportLimit;
 
   return (
     <PageBody>
@@ -90,7 +92,7 @@ export function People() {
         subtitle={
           segment
             ? `分群「${segment.name}」裡的人。`
-            : "來過這個網站的每一個人：知道 email 的會員，和還不知道是誰的匿名訪客。"
+            : "來過這個網站的每一個人：認得出來的會員，和還不知道是誰的匿名訪客。"
         }
         actions={
           <a
@@ -127,8 +129,8 @@ export function People() {
         ))}
       </div>
 
-      <div className="card mb-4 flex flex-wrap items-center gap-2 p-3">
-        <div className="relative min-w-48 flex-1">
+      <div className="filter-bar card">
+        <div className="relative flex-1 max-sm:basis-full sm:min-w-48">
           <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-zinc-400" />
           <input
             className="input pl-9"
@@ -205,12 +207,19 @@ export function People() {
         )}
       </div>
 
+      {tooMany && !list.loading && (
+        <p role="note" className="mb-4 rounded-lg bg-amber-100 px-4 py-3 text-sm text-amber-900 dark:bg-amber-950 dark:text-amber-200">
+          符合的有 {num(total)} 人，一次 CSV 最多匯出 {num(exportLimit)} 人：只會有照目前排序的前 {num(exportLimit)}{" "}
+          人。用標籤、分群或活躍時間分成幾批匯出，就不會漏掉。
+        </p>
+      )}
       {list.error && <ErrorBanner message={list.error} />}
       {!list.data && !list.error && <Loading />}
-      {list.data && (
+      {list.data && !list.error && (
+        <Refreshing active={list.loading}>
         <div className="card overflow-hidden">
-          <div className="border-b border-zinc-100 px-4 py-3 text-sm text-zinc-500 dark:border-zinc-800 dark:text-zinc-400">
-            共 {num(total)} 人
+          <div className="border-b border-zinc-100 px-4 py-3 text-sm text-zinc-500 dark:border-zinc-800 dark:text-zinc-400" aria-live="polite">
+            {list.loading ? "正在更新…" : `共 ${num(total)} 人`}
           </div>
           {items.length === 0 ? (
             <Empty
@@ -226,11 +235,11 @@ export function People() {
               <table className="w-full">
                 <thead>
                   <tr className="border-b border-zinc-100 dark:border-zinc-800">
-                    <th className="th pl-4">誰</th>
+                    <th className="th">誰</th>
                     <th className="th hidden sm:table-cell">標籤</th>
                     <th className="th hidden text-right sm:table-cell">瀏覽頁數</th>
                     <th className="th hidden sm:table-cell">第一次來</th>
-                    <th className="th pr-4">最後一次來</th>
+                    <th className="th">最後一次來</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-zinc-100 dark:divide-zinc-800">
@@ -239,7 +248,7 @@ export function People() {
                       key={p.id}
                       className="transition-colors hover:bg-zinc-50 dark:hover:bg-zinc-800/50"
                     >
-                      <td className="td max-w-72 pl-4">
+                      <td className="td max-w-72">
                         <PersonLink siteId={site.id} person={p} />
                         {/* 手機版把標籤收在名字下面，表格才不用左右捲 */}
                         {p.labels.length > 0 && (
@@ -261,7 +270,7 @@ export function People() {
                         {timeAgo(p.first_seen)}
                       </td>
                       <td
-                        className="td pr-4 whitespace-nowrap text-zinc-600 dark:text-zinc-300"
+                        className="td whitespace-nowrap text-zinc-600 dark:text-zinc-300"
                         title={dateTime(p.last_seen)}
                       >
                         {timeAgo(p.last_seen)}
@@ -274,10 +283,11 @@ export function People() {
           )}
           <Pagination
             page={page}
-            pages={Math.ceil(total / PER_PAGE)}
+            pages={pages}
             onChange={(p) => set({ page: String(p) })}
           />
         </div>
+        </Refreshing>
       )}
     </PageBody>
   );

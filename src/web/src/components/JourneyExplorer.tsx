@@ -1,4 +1,4 @@
-import { ArrowRight, Crosshair, Navigation, Radio } from "lucide-react";
+import { ArrowRight, Crosshair, Radio } from "lucide-react";
 import { useId, useState } from "react";
 import { Link } from "react-router";
 import { api } from "../api";
@@ -58,7 +58,7 @@ export function JourneyMap({ events }: { events: TimelineEvent[] }) {
     <div className="journey-map">
       <div className="journey-controls">
         <label>
-          <span>02 / 單次來訪足跡</span>
+          <span>單次來訪足跡</span>
           <select
             aria-label="選擇來訪"
             value={current.id}
@@ -102,6 +102,7 @@ export function JourneyMap({ events }: { events: TimelineEvent[] }) {
         <div
           className="journey-scroll"
           tabIndex={0}
+          role="region"
           aria-label="事件航圖，可左右捲動"
         >
           <div className="journey-canvas" style={{ width }}>
@@ -186,10 +187,12 @@ export function JourneyMap({ events }: { events: TimelineEvent[] }) {
           </div>
         </div>
       </div>
-      <section id={detailId} className="journey-focus" key={selected.id} aria-label="事件詳情" aria-live="polite">
+      <section id={detailId} aria-label="事件詳情" aria-live="polite">
+        {/* key 放在裡面：外層一直在，換事件時才唸得到 */}
+        <div className="journey-focus" key={selected.id}>
         <div className="focus-cross">
           <Crosshair size={20} />
-          <span>03 / 事件詳情</span>
+          <span>事件詳情</span>
         </div>
         <div className="focus-description">
           <span>
@@ -221,6 +224,7 @@ export function JourneyMap({ events }: { events: TimelineEvent[] }) {
             </dd>
           </div>
         </dl>
+        </div>
       </section>
       <p className="journey-footnote">
         <span>
@@ -278,20 +282,12 @@ export function JourneyExplorer({ siteId }: { siteId: number }) {
           <h2>每一次來訪，都有跡可循。</h2>
           <p>選一位訪客，沿著真實事件，讀懂這次來訪。</p>
         </div>
-        <span className="observatory-coordinate">
-          <Navigation size={24} />
-          <span>
-            OBSERVE
-            <br />
-            THE JOURNEY
-          </span>
-        </span>
       </div>
       <div className="observatory-body">
         <aside className="visitor-selector">
           <div className="visitor-selector-title">
             <Radio size={16} />
-            <span>01 / 訪客索引 · 最近 6 位</span>
+            <span>訪客索引 · 最近 6 位</span>
           </div>
           {people.error && <ErrorBanner message={people.error} />}{" "}
           {!people.data && !people.error && <p role="status">正在讀取訪客…</p>}
