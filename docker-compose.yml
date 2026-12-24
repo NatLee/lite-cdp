@@ -17,7 +17,7 @@ services:
     expose:
       - "8585"
     volumes:
-      # SQLite 資料庫在這裡；備份方式見 README
+      # SQLite 資料庫在這裡；備份方式見 docs/configuration.zh_tw.md
       - lite-cdp-data:/app/data
     environment:
       # 外部看到的網址：追蹤程式碼用它組，是 https 時登入 cookie 會加 Secure

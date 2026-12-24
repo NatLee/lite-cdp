@@ -22,6 +22,7 @@ Notable changes to Lite CDP are documented here using [Keep a Changelog](https:/
 
 ### Changed
 
+- Turn the README into a short introduction with a screenshot gallery; the tour, tracking snippet, configuration, account and development sections moved to `docs/`, in both languages.
 - Split the install and settings page into tabs, one task each: the snippet comes first, then collection policy, the identity lab and the site settings. The large banner is gone; a slim bar says whether data has arrived.
 - Open the overview with the four metric cards, then the journey chart, daily traffic and the return grid, and drop the section numbers that were out of order.
 - Lay the person page out around the visit: a summary row under the name, the timeline first, and identity, labels, pages and devices beside it. Days in the timeline no longer scroll inside their own box.
@@ -41,14 +42,13 @@ Notable changes to Lite CDP are documented here using [Keep a Changelog](https:/
 - Compress responses (gzip) and set a cache policy for the web app in both deployments: hashed files under `/assets/` are cached for a year, `index.html` is revalidated on every visit so an upgrade never leaves a browser on a stale page, and a missing asset now returns 404 instead of the page shell.
 - Cache Rust dependencies between Docker builds with BuildKit cache mounts, in a cache of this project's own; its own crates are always recompiled.
 - Stop writing colour escape codes to logs when the output is not a terminal (for example `docker logs`).
-
 - Redraw the README cover light end to end in the light Signal Console style, add a dark counterpart (`docs/images/cover-dark.svg`), and let both READMEs pick one with `<picture>` and `prefers-color-scheme`.
 - Use one password rule everywhere: 8 to 200 characters (counted as characters, not bytes) for first-run setup, password changes, administrator-created accounts and self-registration, which previously required 12 to 256. The vendored `crates/access-kit` registration check and its boundary tests were updated with the shared patch (snapshot regenerated), and the web app reads the rule and its hint from `src/web/src/lib/passwordRules.ts`.
-- Make the light theme light end to end: a white header and navigation with a quiet olive active state, a white journey chart with a deep-olive route and lime selection, soft olive tints for the install hero and the sign-in story, and light code samples. The formerly always-dark colours are now theme-aware tokens in `src/web/src/polish.css`, and dark mode keeps its graphite look.
+- Make the light theme light end to end: a white header and navigation with a quiet olive active state, a white journey chart with a deep-olive route and lime selection, soft olive tints for the install hero and the sign-in story, and light code samples. The formerly always-dark colours are now theme-aware tokens in `src/web/src/styles/tokens.css`, and dark mode keeps its graphite look.
 - Show the label and page lists as stacked rows on narrow screens instead of squeezed table columns.
 - Re-capture every documentation screenshot and both recordings with the light-end-to-end theme.
 - Remove the names of private sibling projects from the current design specs, verification notes and the vendored `crates/access-kit` documentation (snapshot hashes regenerated); `docs/verify-registration.py` now takes the admin page from `--admin-path` (default `/settings`), and a registration test drops fixture fields it never used. Older git history is unchanged.
-- Refine the Signal Console interface with a shared set of surface, border, radius and type tokens (`src/web/src/polish.css`): calmer cards and tables, one clear primary action per screen, pill navigation and matching light and dark themes.
+- Refine the Signal Console interface with a shared set of surface, border, radius and type tokens (`src/web/src/styles/tokens.css`): calmer cards and tables, one clear primary action per screen, pill navigation and matching light and dark themes.
 - Raise the smallest interface text to 12px and use regular sans-serif labels instead of wide-tracked monospace eyebrows for better Chinese readability.
 - Show labels under each name in the people list on narrow screens instead of scrolling the table sideways.
 - Make the README bilingual: `README.md` is now English and `README.zh_tw.md` carries the Traditional Chinese text, with the same sections, screenshots and commands and a language switch at the top of each.

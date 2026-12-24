@@ -8,7 +8,7 @@ How this repo is checked: the suites and their last counts, the audits, the smok
 |---|---|---|
 | Rust format | `cargo fmt --all --check` | pass |
 | Rust lint | `cargo clippy --workspace --all-targets --locked -- -D warnings` | pass |
-| Rust tests | `cargo test --workspace --locked` | 153 passed, 0 failed (2026-12-25) |
+| Rust tests | `cargo test --workspace --locked` | 155 passed, 0 failed (2026-12-25) |
 | access-kit tests | `cargo test -p access-kit --all-features --locked` | 69 passed, 0 failed (2026-12-25) |
 | Tracker | `node --test src/api/tests/*.test.mjs` (`tracker-server.test.mjs` runs the real tracker against `target/debug/lite-cdp` and skips when it is not built) | 34 passed (2026-12-25) |
 | Frontend tests | `cd src/web && pnpm test` | 17 files, 98 tests passed |
@@ -46,7 +46,9 @@ CI (`.github/workflows/ci.yml`) has three jobs:
 
 ## Screenshot and capture workflow
 
-The README's "Re-capturing the README screenshots" section gives the commands. This section covers the quirks.
+The "Re-capturing the screenshots" section of `docs/development.md` gives the commands. This section covers the quirks.
+
+- **README gallery.** The README shows 1200x750 WebP crops from `docs/images/gallery/`, each linking to its full-size PNG. After re-capturing a screenshot, redo its crop, for example `magick screenshot-people-light.png -crop 1440x900+0+0 +repage -resize 1200x750 -quality 82 gallery/people.webp` (`identity.webp` is `1360x850+0+0` of `signal-identity-light.png`).
 
 - **Python and browser.**
   - Python Playwright is not vendored; use any virtualenv that has `playwright`. Pillow was not available; crop with Homebrew `ffmpeg -i in.png -vf crop=W:H:X:Y out.png` (`sips --cropOffset` did not crop from the top-left reliably).

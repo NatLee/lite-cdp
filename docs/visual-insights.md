@@ -1,6 +1,6 @@
 # Visual insights
 
-> **Historical record.** This describes the design when it was written. For the current screens see the [README tour](../README.md#tour).
+> **Historical record.** This describes the design when it was written. For the current screens see the [tour](tour.md).
 
 An engagement atlas: current identity × last-seen cohorts, linked to matching people/CSV filters, plus a keyboard-accessible daily traffic explorer. Cohorts describe current state, not conversion or journey transitions; daily unique visitors are never summed as period uniques.
 

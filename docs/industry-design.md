@@ -1,6 +1,6 @@
 # Journey Observatory
 
-> **Historical record.** This describes the design when it was written; the palette, the order of the overview and the installation page have changed since. For the current screens see the [README tour](../README.md#tour).
+> **Historical record.** This describes the design when it was written; the palette, the order of the overview and the installation page have changed since. For the current screens see the [tour](tour.md).
 
 The original tracking service separates customer summaries, identity, URL lists, labels and UUID event history. Recorded actions and timestamps are the basis for this redesign: an instrument for reading an observed visit, followed by the existing audience and daily-volume analysis.
 

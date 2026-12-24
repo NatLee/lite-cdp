@@ -2,7 +2,7 @@
 
 use std::{
     collections::HashMap,
-    sync::Mutex,
+    sync::{Mutex, PoisonError},
     time::{Duration, Instant},
 };
 
@@ -41,10 +41,8 @@ impl RateLimiter {
         if self.limit == 0 {
             return true;
         }
-        let mut hits = self
-            .hits
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        // 鎖中毒時保留已經記下的次數，不能因此重置限制
+        let mut hits = self.hits.lock().unwrap_or_else(PoisonError::into_inner);
         let live = |w: &Window| now.duration_since(w.since) < self.window;
         match hits.get_mut(key) {
             Some(w) if live(w) => {
@@ -117,6 +115,19 @@ mod tests {
         let expired = start + Duration::from_secs(75);
         assert!(limiter.allow_at("after", expired));
         assert_eq!(limiter.hits.lock().unwrap().len(), 2);
+    }
+
+    #[test]
+    fn poisoned_lock_preserves_the_rate_limit() {
+        let limiter = RateLimiter::new(1, Duration::from_secs(60));
+        assert!(limiter.allow("a"));
+        let failed = std::panic::catch_unwind(|| {
+            let _guard = limiter.hits.lock().unwrap_or_else(PoisonError::into_inner);
+            panic!("simulate a failed request while holding the lock");
+        });
+        assert!(failed.is_err());
+        assert!(!limiter.allow("a"));
+        assert!(limiter.allow("b"));
     }
 
     #[test]
