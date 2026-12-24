@@ -1,6 +1,6 @@
 //! 標籤：用規則描述「做過什麼事的人」，例如看過 `/pricing` 底下的頁面、觸發過 `signup` 事件。
 //!
-//! 每個人符合每個標籤幾次存在 `person_labels`：收事件時累加（[`matching`]），
+//! 每個人符合每個標籤幾次存在 `person_labels`：收事件時累加、清舊事件時扣掉（[`matching`]），
 //! 規則改了就整個標籤重算（[`recompute`]）。兩邊的比對方式要一樣：
 //! 都不分英文大小寫（SQLite 的 `lower()` 只處理 ASCII，所以這裡也只轉 ASCII）。
 
@@ -167,18 +167,6 @@ pub async fn recompute(conn: &mut SqliteConnection, label_id: i64) -> sqlx::Resu
     }
     qb.push(") GROUP BY e.person_id");
     qb.build().execute(&mut *conn).await?;
-    Ok(())
-}
-
-/// 重算一個網站的所有標籤（清掉舊事件之後用）。
-pub async fn recompute_site(conn: &mut SqliteConnection, site_id: i64) -> sqlx::Result<()> {
-    let ids: Vec<i64> = sqlx::query_scalar("SELECT id FROM labels WHERE site_id = ?")
-        .bind(site_id)
-        .fetch_all(&mut *conn)
-        .await?;
-    for id in ids {
-        recompute(&mut *conn, id).await?;
-    }
     Ok(())
 }
 

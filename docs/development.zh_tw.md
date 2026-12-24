@@ -6,14 +6,14 @@
 
 ```bash
 # 後端：http://127.0.0.1:8585
-cd src/api && ACCESS_PUBLIC_URL=http://127.0.0.1:5173 cargo run
+ACCESS_PUBLIC_URL=http://127.0.0.1:5173 cargo run
 
 # 前端：http://127.0.0.1:5173，/api、/collect、/tracker-config 和 /t.js 會轉給後端
 cd src/web && pnpm install && pnpm dev --host 127.0.0.1 --port 5173 --strictPort
 ```
 
 ```bash
-cd src/api && cargo fmt --check && cargo clippy --all-targets -- -D warnings && cargo test
+cargo fmt --all --check && cargo clippy --workspace --all-targets --locked -- -D warnings && cargo test --workspace --locked
 cd src/web && pnpm test && pnpm build
 bash docs/smoke-test.sh http://127.0.0.1:8585   # 對一個空的執行個體跑一輪
 ```
@@ -29,10 +29,10 @@ API 和收資料的格式在 [docs/api.md](api.md)。
 export CDP_DATABASE_PATH=/tmp/lite-cdp-demo.db CDP_BIND=127.0.0.1:8586 \
   CDP_PUBLIC_URL=http://127.0.0.1:8586 ACCESS_PUBLIC_URL=http://127.0.0.1:8586 \
   CDP_DEMO_PASSWORD='換成一次性的密碼'
-src/api/target/debug/lite-cdp demo && src/api/target/debug/lite-cdp
+target/debug/lite-cdp demo && target/debug/lite-cdp
 
 # 終端機 2
-export DEMO_URL=http://127.0.0.1:8586 DEMO_PASSWORD='同一組密碼'
+export DEMO_URL=http://127.0.0.1:8586 DEMO_PASSWORD='換成一次性的密碼'
 python docs/capture-screenshots.py        # screenshot-*：各主要畫面、深色與手機
 python docs/verify-signal-console.py      # signal-*：自行啟動伺服器，驗證追蹤流程並重拍安裝／身分模擬器
 python docs/verify-registration.py        # registration-*：自行啟動空白執行個體
@@ -42,4 +42,4 @@ python docs/verify-registration.py        # registration-*：自行啟動空白�
 
 ## 設計與驗證
 
-[產業介面設計與驗證](industry-design.md) 說明這次的專用元件與真實資料互動；[視覺分析設計與驗證](visual-insights.md) 說明分布定義與驗證；[原版型紀錄](design.md) 說明版型、響應式、後端修正及驗證範圍。封面是可編輯的 SVG，分成[淺色](images/cover.svg)與[深色](images/cover-dark.svg)兩版，依瀏覽器的配色設定顯示；應用畫面由 [擷取腳本](capture-screenshots.py) 對隔離的 demo 執行個體重拍。介面的共用色彩、圓角與間距設定集中在 `src/web/src/polish.css`。
+[產業介面設計與驗證](industry-design.md) 說明這次的專用元件與真實資料互動；[視覺分析設計與驗證](visual-insights.md) 說明分布定義與驗證；[原版型紀錄](design.md) 說明版型、響應式、後端修正及驗證範圍。三份都是寫下當時的設計紀錄。封面是可編輯的 SVG，分成[淺色](images/cover.svg)與[深色](images/cover-dark.svg)兩版，依瀏覽器的配色設定顯示；應用畫面由 [擷取腳本](capture-screenshots.py) 對隔離的 demo 執行個體重拍。介面的共用色彩、圓角與陰影設定集中在 `src/web/src/styles/tokens.css`。

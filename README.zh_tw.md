@@ -39,7 +39,7 @@
 <table>
   <tr>
     <td width="50%" valign="top">
-      <a href="docs/images/screenshot-overview-light.png"><img src="docs/images/gallery/overview.webp" alt="總覽：單次來訪的行為航圖" width="100%"></a>
+      <a href="docs/images/screenshot-overview-light.png"><img src="docs/images/gallery/overview.webp" alt="總覽：重點數字與單次來訪的行為航圖" width="100%"></a>
       <br><b>總覽</b><br>從一次來訪開始，沿著路徑讀下去
     </td>
     <td width="50%" valign="top">
@@ -59,8 +59,8 @@
   </tr>
   <tr>
     <td width="50%" valign="top">
-      <a href="docs/images/screenshot-install-light.png"><img src="docs/images/gallery/install.webp" alt="安裝與設定：採集政策" width="100%"></a>
-      <br><b>安裝與設定</b><br>先決定收什麼，再開始收
+      <a href="docs/images/screenshot-install-light.png"><img src="docs/images/gallery/install.webp" alt="安裝與設定：各框架的追蹤程式碼" width="100%"></a>
+      <br><b>安裝與設定</b><br>複製一行程式碼，再決定收什麼
     </td>
     <td width="50%" valign="top">
       <a href="docs/images/signal-identity-light.png"><img src="docs/images/gallery/identity.webp" alt="身分模擬器：兩個瀏覽器送出相同會員 ID 後合流" width="100%"></a>
@@ -111,7 +111,7 @@ docker compose run --rm lite-cdp lite-cdp demo
 | [帳號與註冊](docs/accounts.zh_tw.md) | 第一位管理員、成員註冊與審核、連接外部應用 |
 | [開發](docs/development.zh_tw.md) | 本機執行、檢查指令、重拍截圖 |
 | [存取指南](docs/access.md) | GitHub／Google 登入、API 金鑰、OAuth 與 MCP |
-| [nginx 部署](docs/nginx-deployment.md) | HTTPS 網域、代理路由、升級方式 |
+| [nginx 部署](docs/nginx-deployment.md) | HTTPS 網域、代理路由、升級方式（英文） |
 | [API](docs/api.md) | 收資料的格式和所有端點 |
 | [變更紀錄](CHANGELOG.md) | 各版本改了什麼 |
 

@@ -15,6 +15,15 @@ export function systemPrefersDark(): boolean {
   return typeof matchMedia === "function" && matchMedia("(prefers-color-scheme: dark)").matches;
 }
 
+/** 選「跟系統」時，作業系統換了外觀就跟著換；回傳取消監聽的函式。 */
+export function followSystemTheme(): () => void {
+  if (typeof matchMedia !== "function") return () => {};
+  const query = matchMedia("(prefers-color-scheme: dark)");
+  const update = () => applyTheme("system");
+  query.addEventListener("change", update);
+  return () => query.removeEventListener("change", update);
+}
+
 /** 套用到 `<html class="dark">`（index.html 在載入前也做了一次，避免閃白）。 */
 export function applyTheme(choice: ThemeChoice) {
   const dark = choice === "dark" || (choice === "system" && systemPrefersDark());

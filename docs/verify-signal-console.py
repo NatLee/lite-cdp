@@ -134,16 +134,17 @@ async def main(binary,captures=True):
                 release_config.set();await loaded.wait_for_function("cdp.status().status === 'collecting'")
                 assert onload_payloads[0]['identify']['user_id']=='onload-member' and onload_payloads[0]['events'][0]['name']=='onload-action'
                 # Real UI: framework, policy save, simulator and receipt creation.
-                await page.goto(url+base+'/install',wait_until='networkidle');await page.get_by_role('button',name='使用最少採集設定').click();await page.get_by_role('button',name='儲存採集設定').click();await expect(page.get_by_text('使用已儲存設定',exact=True)).to_be_visible()
-                await page.get_by_role('tab',name='Next.js',exact=True).click();assert 'afterInteractive' in await page.get_by_label('追蹤程式碼',exact=True).inner_text()
-                await page.get_by_role('button',name='登入同一會員').click();await page.get_by_role('button',name='另一台裝置').click();await expect(page.get_by_label('模擬人物數')).to_have_text('2');await page.get_by_role('button',name='登入同一會員').click();await expect(page.get_by_label('模擬人物數')).to_have_text('1')
-                await page.get_by_role('button',name='建立 15 分鐘測試碼').click();await expect(page.get_by_label('安裝測試碼',exact=True)).to_be_visible()
+                tab=lambda name:page.get_by_role('tablist',name='安裝與設定').get_by_role('tab',name=name,exact=True).click()
+                await page.goto(url+base+'/install?tab=policy',wait_until='networkidle');await page.get_by_role('button',name='使用最少採集設定').click();await page.get_by_role('button',name='儲存採集設定').click();await expect(page.get_by_text('使用已儲存設定',exact=True)).to_be_visible()
+                await tab('安裝');await page.get_by_role('tab',name='Next.js',exact=True).click();assert 'afterInteractive' in await page.get_by_label('追蹤程式碼',exact=True).inner_text()
+                await tab('身分演練');await page.get_by_role('button',name='登入同一會員').click();await page.get_by_role('button',name='另一台裝置').click();await expect(page.get_by_label('模擬人物數')).to_have_text('2');await page.get_by_role('button',name='登入同一會員').click();await expect(page.get_by_label('模擬人物數')).to_have_text('1')
+                await tab('安裝');await page.get_by_role('button',name='建立 15 分鐘測試碼').click();await expect(page.get_by_label('安裝測試碼',exact=True)).to_be_visible()
                 async def settle():
                     await page.evaluate('document.fonts.ready');await page.evaluate('new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)))');await assert_computed_styles(page);assert not await page.evaluate('document.documentElement.scrollWidth>innerWidth'),page.url
                 await page.wait_for_timeout(3600)
-                await settle();await page.locator('.identity-lab').screenshot(path=str(OUT/'signal-identity-light.png'),animations='disabled');await page.locator('.integration-panel').screenshot(path=str(OUT/'signal-install-light.png'),animations='disabled');await page.evaluate('window.scrollTo(0,0)');await settle();await page.screenshot(path=str(OUT/'screenshot-install-light.png'),animations='disabled')
-                await page.get_by_role('radio',name='深色',exact=True).click();await settle();await page.locator('.identity-lab').screenshot(path=str(OUT/'signal-identity-dark.png'),animations='disabled')
-                await page.set_viewport_size({'width':390,'height':844});await settle();await page.locator('.identity-lab').screenshot(path=str(OUT/'signal-identity-mobile.png'),animations='disabled');await page.evaluate('window.scrollTo(0,0)');await settle();await page.screenshot(path=str(OUT/'signal-install-mobile-dark.png'),animations='disabled')
+                await tab('身分演練');await settle();await page.locator('.identity-lab').screenshot(path=str(OUT/'signal-identity-light.png'),animations='disabled');await tab('安裝');await page.locator('.integration-panel summary').click();await settle();await page.locator('.integration-panel').screenshot(path=str(OUT/'signal-install-light.png'),animations='disabled');await page.evaluate('window.scrollTo(0,0)');await settle();await page.screenshot(path=str(OUT/'screenshot-install-light.png'),animations='disabled')
+                await page.get_by_role('radio',name='深色',exact=True).click();await tab('身分演練');await settle();await page.locator('.identity-lab').screenshot(path=str(OUT/'signal-identity-dark.png'),animations='disabled')
+                await page.set_viewport_size({'width':390,'height':844});await settle();await page.locator('.identity-lab').screenshot(path=str(OUT/'signal-identity-mobile.png'),animations='disabled');await tab('安裝');await page.evaluate('window.scrollTo(0,0)');await settle();await page.screenshot(path=str(OUT/'signal-install-mobile-dark.png'),animations='disabled')
                 await page.set_viewport_size({'width':1440,'height':1050});await page.get_by_role('radio',name='淺色',exact=True).click()
                 members=await api(f'/sites/{sid}/people?kind=member');segments=await api(f'/sites/{sid}/segments')
                 routes=[('/overview','overview'),('/people','people'),(f"/people/{members['items'][0]['id']}",'person'),('/labels','labels'),(f"/segments/{segments[0]['id']}",'segment')]
@@ -161,4 +162,4 @@ async def main(binary,captures=True):
             try:server.wait(timeout=10)
             except subprocess.TimeoutExpired:server.kill()
 if __name__=='__main__':
-    parser=argparse.ArgumentParser();parser.add_argument('--binary',default=str(ROOT/'src/api/target/debug/lite-cdp'));parser.add_argument('--no-captures',action='store_true');args=parser.parse_args();asyncio.run(main(str(Path(args.binary).resolve()),not args.no_captures))
+    parser=argparse.ArgumentParser();parser.add_argument('--binary',default=str(ROOT/'target/debug/lite-cdp'));parser.add_argument('--no-captures',action='store_true');args=parser.parse_args();asyncio.run(main(str(Path(args.binary).resolve()),not args.no_captures))

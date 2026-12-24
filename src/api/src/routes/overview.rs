@@ -3,17 +3,15 @@
 use std::collections::HashMap;
 
 use super::people::Activity;
+use crate::{
+    auth::CurrentUser, db, error::AppResult, routes::sites::ensure_visible, state::AppState,
+};
 use axum::{
     extract::{Path, Query, State},
     Json,
 };
-use chrono::{DateTime, Duration, NaiveTime, Utc};
+use chrono::{Duration, NaiveTime, Utc};
 use serde::{Deserialize, Serialize};
-use sqlx::QueryBuilder;
-
-use crate::{
-    auth::CurrentUser, db, error::AppResult, routes::sites::ensure_visible, state::AppState,
-};
 
 const DAYS: i64 = 30;
 
@@ -99,38 +97,61 @@ pub struct Overview {
     recent_identified: Vec<RecentPerson>,
 }
 
-async fn window(
-    state: &AppState,
-    site_id: i64,
-    from: DateTime<Utc>,
-    to: DateTime<Utc>,
-) -> AppResult<Window> {
-    let (from, to) = (db::format_time(from), db::format_time(to));
-    let (visitors, pageviews): (i64, i64) = sqlx::query_as(
+/// 一段時間裡有幾個人來過、看了幾頁。
+async fn traffic(state: &AppState, site_id: i64, from: &str, to: &str) -> AppResult<(i64, i64)> {
+    Ok(sqlx::query_as(
         "SELECT COUNT(DISTINCT person_id), COALESCE(SUM(type = 'pageview'), 0) FROM events
          WHERE site_id = ? AND created_at >= ? AND created_at < ?",
     )
     .bind(site_id)
-    .bind(&from)
-    .bind(&to)
+    .bind(from)
+    .bind(to)
     .fetch_one(&state.db)
-    .await?;
-    let (new_people, identified): (i64, i64) = sqlx::query_as(
-        "SELECT COALESCE(SUM(first_seen >= ?1 AND first_seen < ?2), 0),
-                COALESCE(SUM(identified_at >= ?1 AND identified_at < ?2), 0)
-         FROM people WHERE site_id = ?3",
+    .await?)
+}
+
+/// 所有跟「人」有關的數字，掃一次就好。三個活躍度的分界和名單的篩選（[`Activity::push`]）相同。
+#[derive(sqlx::FromRow)]
+struct PeopleCounts {
+    people: i64,
+    identified: i64,
+    recent: i64,
+    recent_members: i64,
+    cooling: i64,
+    cooling_members: i64,
+    new_now: i64,
+    identified_now: i64,
+    new_before: i64,
+    identified_before: i64,
+}
+
+async fn count_people(
+    state: &AppState,
+    site_id: i64,
+    [fortnight, week, end]: [&str; 3],
+    month: &str,
+) -> AppResult<PeopleCounts> {
+    Ok(sqlx::query_as(
+        "SELECT COUNT(*) AS people,
+                COALESCE(SUM(known), 0) AS identified,
+                COALESCE(SUM(last_seen >= ?2), 0) AS recent,
+                COALESCE(SUM(known AND last_seen >= ?2), 0) AS recent_members,
+                COALESCE(SUM(last_seen < ?2 AND last_seen >= ?4), 0) AS cooling,
+                COALESCE(SUM(known AND last_seen < ?2 AND last_seen >= ?4), 0) AS cooling_members,
+                COALESCE(SUM(first_seen >= ?2 AND first_seen < ?3), 0) AS new_now,
+                COALESCE(SUM(identified_at >= ?2 AND identified_at < ?3), 0) AS identified_now,
+                COALESCE(SUM(first_seen >= ?1 AND first_seen < ?2), 0) AS new_before,
+                COALESCE(SUM(identified_at >= ?1 AND identified_at < ?2), 0) AS identified_before
+         FROM (SELECT first_seen, last_seen, identified_at, (email != '' OR user_id != '') AS known
+               FROM people WHERE site_id = ?5)",
     )
-    .bind(&from)
-    .bind(&to)
+    .bind(fortnight)
+    .bind(week)
+    .bind(end)
+    .bind(month)
     .bind(site_id)
     .fetch_one(&state.db)
-    .await?;
-    Ok(Window {
-        visitors,
-        pageviews,
-        new_people,
-        identified,
-    })
+    .await?)
 }
 
 pub async fn overview(
@@ -143,12 +164,13 @@ pub async fn overview(
     let now = Utc::now();
     let offset = Duration::minutes(query.tz_offset.unwrap_or(0).clamp(-840, 840));
 
-    let (people, identified): (i64, i64) = sqlx::query_as(
-        "SELECT COUNT(*), COALESCE(SUM(email != '' OR user_id != ''), 0) FROM people WHERE site_id = ?",
-    )
-    .bind(site_id)
-    .fetch_one(&state.db)
-    .await?;
+    let fortnight = db::format_time(now - Duration::days(14));
+    let week = db::format_time(now - Duration::days(7));
+    let month = db::format_time(now - Duration::days(30));
+    let end = db::format_time(now + Duration::seconds(1));
+    let counts = count_people(&state, site_id, [&fortnight, &week, &end], &month).await?;
+    let traffic_now = traffic(&state, site_id, &week, &end).await?;
+    let traffic_before = traffic(&state, site_id, &fortnight, &week).await?;
 
     // 30 天前那一天的半夜（照瀏覽器的時區）
     let today = (now + offset).date_naive();
@@ -221,39 +243,41 @@ pub async fn overview(
     .fetch_all(&state.db)
     .await?;
 
-    let mut engagement = Vec::new();
-    for activity in [Activity::Recent, Activity::Cooling, Activity::Dormant] {
-        let mut qb = QueryBuilder::new("SELECT COALESCE(SUM((p.email != '' OR p.user_id != '')), 0), COALESCE(SUM((p.email = '' AND p.user_id = '')), 0) FROM people p WHERE p.site_id = ");
-        qb.push_bind(site_id);
-        activity.push(&mut qb, now);
-        let (member, anonymous): (i64, i64) = qb.build_query_as().fetch_one(&state.db).await?;
-        engagement.push(Engagement {
-            activity,
-            member,
-            anonymous,
-        });
-    }
+    let engagement = [
+        (Activity::Recent, counts.recent, counts.recent_members),
+        (Activity::Cooling, counts.cooling, counts.cooling_members),
+        (
+            Activity::Dormant,
+            counts.people - counts.recent - counts.cooling,
+            counts.identified - counts.recent_members - counts.cooling_members,
+        ),
+    ]
+    .into_iter()
+    .map(|(activity, all, member)| Engagement {
+        activity,
+        member,
+        anonymous: all - member,
+    })
+    .collect();
     Ok(Json(Overview {
         engagement,
         totals: Totals {
-            people,
-            identified,
-            anonymous: people - identified,
+            people: counts.people,
+            identified: counts.identified,
+            anonymous: counts.people - counts.identified,
         },
-        last_7_days: window(
-            &state,
-            site_id,
-            now - Duration::days(7),
-            now + Duration::seconds(1),
-        )
-        .await?,
-        previous_7_days: window(
-            &state,
-            site_id,
-            now - Duration::days(14),
-            now - Duration::days(7),
-        )
-        .await?,
+        last_7_days: Window {
+            visitors: traffic_now.0,
+            pageviews: traffic_now.1,
+            new_people: counts.new_now,
+            identified: counts.identified_now,
+        },
+        previous_7_days: Window {
+            visitors: traffic_before.0,
+            pageviews: traffic_before.1,
+            new_people: counts.new_before,
+            identified: counts.identified_before,
+        },
         daily,
         top_pages,
         top_referrers,

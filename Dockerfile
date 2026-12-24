@@ -13,12 +13,21 @@ RUN pnpm build
 # 2. 後端
 FROM rust:1-trixie AS api
 ARG CARGO_BUILD_JOBS=2
-WORKDIR /workspace/src/api
-COPY src/api/Cargo.toml src/api/Cargo.lock ./
-COPY crates/access-kit /workspace/crates/access-kit
-COPY src/api/migrations ./migrations
-COPY src/api/src ./src
-RUN cargo build --release --locked
+WORKDIR /workspace
+COPY Cargo.toml Cargo.lock ./
+COPY crates ./crates
+COPY src/api ./src/api
+# The registry and target directories are BuildKit cache mounts: a rebuild after
+# a source change recompiles only this repository's own crates, and neither ends up
+# in a layer. The target cache is named per project: other images also build in
+# /workspace, and an unnamed cache would be shared with them. Cargo judges freshness
+# by modification time, which COPY keeps, so `touch` stops it from reusing an
+# artefact that was built from other sources.
+RUN --mount=type=cache,target=/usr/local/cargo/registry \
+    --mount=type=cache,id=lite-cdp-target,target=/workspace/target \
+    find crates src/api -type f -exec touch {} + && \
+    cargo build -p lite-cdp --release --locked \
+    && cp target/release/lite-cdp /usr/local/bin/lite-cdp
 
 # 3. Internal, nonroot API runtime
 FROM debian:trixie-slim AS runtime
@@ -26,7 +35,7 @@ RUN useradd --uid 10001 --create-home --home-dir /home/app --shell /usr/sbin/nol
     && mkdir -p /app/data \
     && chown app /app/data
 WORKDIR /app
-COPY --from=api /workspace/src/api/target/release/lite-cdp /usr/local/bin/lite-cdp
+COPY --from=api /usr/local/bin/lite-cdp /usr/local/bin/lite-cdp
 ENV CDP_BIND=0.0.0.0:8585 \
     CDP_DATA_DIR=/app/data \
     CDP_STATIC_DIR=/app/web

@@ -43,12 +43,14 @@ function NewSiteDialog({ open, onClose }: { open: boolean; onClose: () => void }
       open={open}
       title="新增網站"
       onClose={onClose}
+      onSubmit={() => void save()}
+      dirty={Boolean(name.trim() || url.trim())}
       footer={
         <>
-          <button className="btn btn-secondary" onClick={onClose}>
+          <button type="button" className="btn btn-secondary" onClick={onClose}>
             取消
           </button>
-          <button className="btn btn-primary" disabled={busy || !name.trim()} onClick={() => void save()}>
+          <button className="btn btn-primary" disabled={busy || !name.trim()}>
             {busy && <Spinner />} 建立
           </button>
         </>

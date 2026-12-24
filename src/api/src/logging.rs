@@ -1,4 +1,6 @@
 //! Runtime logging deliberately suppresses SDK payload targets at every level.
+use std::io::IsTerminal;
+
 use tracing::Metadata;
 use tracing_subscriber::{
     filter::filter_fn, layer::SubscriberExt, util::SubscriberInitExt, EnvFilter, Layer,
@@ -12,9 +14,13 @@ pub fn allow_log_metadata(metadata: &Metadata<'_>) -> bool {
 pub fn init() {
     let environment =
         EnvFilter::try_from_default_env().unwrap_or_else(|_| EnvFilter::new("info,sqlx=warn"));
+    // 只有接在終端機上才上色；`docker logs` 和記錄檔裡不要出現色碼
+    let formatting = tracing_subscriber::fmt::layer()
+        .with_ansi(std::io::stdout().is_terminal())
+        .with_filter(filter_fn(allow_log_metadata));
     tracing_subscriber::registry()
         .with(environment)
-        .with(tracing_subscriber::fmt::layer().with_filter(filter_fn(allow_log_metadata)))
+        .with(formatting)
         .init();
 }
 
@@ -73,7 +79,7 @@ mod tests {
             public_url: Some("http://127.0.0.1:8787".into()),
             public_origin: Some("http://127.0.0.1:8787".into()),
             cookie_secure: false,
-            trust_proxy: false,
+            clients: access_kit::ClientResolver::default(),
             rate_limit: 0,
             retention_days: 0,
         })

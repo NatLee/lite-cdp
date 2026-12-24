@@ -8,6 +8,8 @@ export interface Meta {
   public_url: string;
   /** 事件留幾天；0 是不會自動刪 */
   retention_days: number;
+  /** 一次 CSV 匯出最多幾個人 */
+  export_limit: number;
 }
 
 export interface User {
@@ -49,7 +51,7 @@ export interface Site {
   created_at: string;
   /** 一共認得幾個人（含匿名） */
   people: number;
-  /** 其中知道 email 的 */
+  /** 其中知道是誰的（有會員 ID 或 email） */
   identified: number;
   last_event_at: string | null;
   members: Member[];
@@ -194,7 +196,7 @@ export interface Segment {
   rules: SegmentRules;
   /** 現在符合的人數 */
   count: number;
-  created_by_name: string;
+  created_by_name: string | null;
   created_at: string;
   updated_at: string;
 }
@@ -230,5 +232,5 @@ export interface Overview {
   top_pages: { path: string; title: string; pageviews: number; visitors: number }[];
   top_referrers: { host: string; visitors: number }[];
   labels: (LabelChip & { people: number })[];
-  recent_identified: { id: number; user_id?: string; email: string; name: string; identified_at: string }[];
+  recent_identified: { id: number; user_id?: string; email: string; name: string; identified_at: string | null }[];
 }

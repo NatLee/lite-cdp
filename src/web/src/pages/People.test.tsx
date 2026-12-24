@@ -134,3 +134,75 @@ test("個人頁面有資料、標籤和時間軸；成員不能刪除", async ()
     }),
   ).toBeInTheDocument();
 });
+
+test("換條件時，舊的數字不會看起來像新的結果；晚到的錯誤也不會留著舊名單", async () => {
+  let release!: (page: unknown) => void;
+  fakeApi({
+    ...common,
+    "GET /sites/7/people": (_body, url) =>
+      url.searchParams.get("kind") === "member"
+        ? new Promise((resolve) => (release = resolve))
+        : { items: [person(1)], total: 274, page: 1, per_page: 25 },
+  });
+  renderApp("/s/7/people");
+  expect(await screen.findByText("共 274 人")).toBeInTheDocument();
+
+  await userEvent.click(screen.getByRole("tab", { name: "會員" }));
+  expect(await screen.findByText("正在更新…")).toBeInTheDocument();
+  expect(screen.queryByText("共 274 人")).not.toBeInTheDocument();
+  release({ items: [person(2)], total: 64, page: 1, per_page: 25 });
+  expect(await screen.findByText("共 64 人")).toBeInTheDocument();
+});
+
+test("超過一次能匯出的人數時，先說只會匯出前面幾人", async () => {
+  let total = 62_314;
+  fakeApi({ ...common, "GET /sites/7/people": () => ({ items: [person(1)], total, page: 1, per_page: 25 }) });
+  const view = renderApp("/s/7/people");
+  expect(await screen.findByRole("note")).toHaveTextContent("符合的有 62,314 人，一次 CSV 最多匯出 50,000 人");
+  view.unmount();
+
+  total = 50_000;
+  renderApp("/s/7/people");
+  await screen.findByText("共 50,000 人");
+  expect(screen.queryByRole("note")).not.toBeInTheDocument();
+});
+
+test("頁數超過時回到最後一頁，不說沒有人", async () => {
+  const pages: string[] = [];
+  fakeApi({
+    ...common,
+    "GET /sites/7/people": (_body, url) => {
+      const page = Number(url.searchParams.get("page"));
+      pages.push(String(page));
+      return { items: page > 2 ? [] : [person(30)], total: 30, page, per_page: 25 };
+    },
+  });
+  renderApp("/s/7/people?page=9");
+  expect(await screen.findByText("訪客 30")).toBeInTheDocument();
+  expect(pages).toEqual(["9", "2"]);
+});
+
+test("快速換事件種類時，晚回來的舊結果不會蓋掉新的", async () => {
+  const event = (id: number, name: string) => ({
+    id, type: "custom", name, url: "", path: "/", title: "", referrer_host: "", props: {}, session_id: "s", created_at: "2026-03-01T08:00:00Z",
+  });
+  let late!: (page: unknown) => void;
+  fakeApi({
+    ...common,
+    "GET /sites/7/people/5": () => detail,
+    "GET /sites/7/people/5/events": (_body, url) => {
+      const type = url.searchParams.get("type");
+      if (type === "click") return new Promise((resolve) => (late = resolve));
+      return { items: type === "custom" ? [event(2, "add_to_cart")] : [], next_before: null };
+    },
+  });
+  renderApp("/s/7/people/5");
+  const select = await screen.findByLabelText("事件種類");
+  await userEvent.selectOptions(select, "點擊");
+  await userEvent.selectOptions(select, "自訂事件");
+  await screen.findByRole("button", { name: /add_to_cart/ });
+  late({ items: [event(1, "old_click")], next_before: 1 });
+  await new Promise((resolve) => setTimeout(resolve, 20));
+  expect(screen.queryByText("old_click")).not.toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: "更早的" })).not.toBeInTheDocument();
+});

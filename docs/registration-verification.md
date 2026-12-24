@@ -15,14 +15,14 @@ Verified 2026-11-27 against local Google Chrome 158.0.8127.37, the built React f
 Install Google Chrome and Python Playwright, build both application layers, then run the repository-local harness:
 
 ```sh
-cargo build --manifest-path src/api/Cargo.toml
+cargo build -p lite-cdp
 (cd src/web && pnpm install --frozen-lockfile && pnpm build)
 python3 -m venv .venv-browser
 .venv-browser/bin/pip install playwright
 .venv-browser/bin/python docs/verify-registration.py
 ```
 
-The default binary is under `src/api/target/debug/`. If using `CARGO_TARGET_DIR` or another build directory, pass `--binary /absolute/path/to/the/binary`. The harness chooses a free local port, creates a fresh temporary database, exercises the full lifecycle and 64/200/100 boundaries (since 2026-12-09; it used 64/256/100 before the password rule changed), captures eight screenshots, prints its check results, and stops/deletes everything it created. `--output-dir /path/to/images` selects another screenshot directory. It never connects to an existing server. These checks require only local password registration; no provider credentials are required.
+The default binary is under `target/debug/`. If using `CARGO_TARGET_DIR` or another build directory, pass `--binary /absolute/path/to/the/binary`. The harness chooses a free local port, creates a fresh temporary database, exercises the full lifecycle and 64/200/100 boundaries (since 2026-12-09; it used 64/256/100 before the password rule changed), captures eight screenshots, prints its check results, and stops/deletes everything it created. `--output-dir /path/to/images` selects another screenshot directory. It never connects to an existing server. These checks require only local password registration; no provider credentials are required.
 
 ## Real Chrome behavior
 

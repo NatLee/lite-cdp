@@ -27,7 +27,7 @@ export const ROLE_LABEL: Record<Role, string> = { admin: "管理員", member: "�
 
 export const KIND_LABEL: Record<PersonKind, string> = { all: "所有人", member: "會員", anonymous: "匿名訪客" };
 
-/** 知道 email 的人顯示名字或 email；匿名訪客只有編號。 */
+/** 認得出來的人顯示名字、email 或會員 ID；匿名訪客只有編號。 */
 export function personName(p: { id: number; email: string; name: string; user_id?: string }): string {
   return p.name || p.email || p.user_id || `匿名訪客 #${p.id}`;
 }

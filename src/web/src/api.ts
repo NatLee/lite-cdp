@@ -37,31 +37,73 @@ export class ApiError extends Error {
   }
 }
 
-async function request<T>(method: string, path: string, body?: unknown): Promise<T> {
-  const init: RequestInit = { method, headers: {} };
-  if (body !== undefined) {
-    init.body = JSON.stringify(body);
-    (init.headers as Record<string, string>)["content-type"] = "application/json";
+/** 這幾個請求回 401 是「這次送的資料不對」，不是登入過期。 */
+const SIGN_IN_PATHS = ["/auth/login", "/auth/setup", "/auth/register"];
+
+/** 後端沒說原因（代理伺服器的錯誤頁、空的回應）時，用人看得懂的話講。 */
+function statusMessage(status: number): string {
+  if (status === 401) return "登入已經過期，請重新登入。";
+  if (status === 413) return "送出的內容太大了。";
+  if (status === 429) return "操作太頻繁，請稍等一下再試。";
+  if (status >= 502 && status <= 504) return "伺服器暫時沒有回應，請稍後再試。";
+  return `伺服器回應 ${status}`;
+}
+
+/** 存取管理和註冊的錯誤是英文加上固定的 `code`；照 `code` 換成中文。 */
+const CODE_TEXT: Record<string, string> = {
+  access_unavailable: "存取服務暫時無法使用，請稍後再試。",
+  account_limit: "帳號數量已經到上限，請聯絡管理員。",
+  already_signed_in: "請先登出，再註冊其他帳號。",
+  client_limit: "等待授權的應用太多了，請改由管理員登記。",
+  credential_limit: "金鑰數量已經到上限，請先撤銷不用的金鑰。",
+  flow_limit: "同時進行的登入或授權太多，請稍後再試。",
+  identity_conflict: "這個外部帳號已綁定其他帳號。",
+  invalid_client_metadata: "應用名稱或回呼網址不符合規定。",
+  invalid_credential: "金鑰的名稱、有效天數或通道不符合規定。",
+  invalid_redirect: "回呼網址不符合規定：要用 HTTPS，或本機的 http 位址。",
+  last_login_method: "這是最後一種登入方式，請先設定密碼或綁定另一個帳號再解除。",
+  not_found: "找不到這筆資料，可能已經被刪除。",
+  provider_disabled: "部署端尚未設定這個登入供應商。",
+  rate_limited: "操作太頻繁，請稍等一下再試。",
+  registration_already_reviewed: "這筆申請已由其他管理員處理。",
+  registration_closed: "目前未開放註冊，請聯絡管理員。",
+  setup_required: "請先建立第一位管理員。",
+  username_taken: "這個帳號已經有人用了。",
+};
+
+/** 整個前端只有這一個 `fetch`；存取管理和註冊的模組也走這裡，錯誤的處理才會一樣。 */
+export async function request<T>(method: string, path: string, body?: unknown): Promise<T> {
+  let res: Response;
+  try {
+    res = await fetch(`/api${path}`, {
+      method,
+      credentials: "same-origin",
+      cache: "no-store",
+      headers: body === undefined ? {} : { "content-type": "application/json" },
+      body: body === undefined ? undefined : JSON.stringify(body),
+    });
+  } catch {
+    throw new ApiError(0, "連不上伺服器，請確認網路後再試。", undefined);
   }
-  const res = await fetch(`/api${path}`, init);
   if (res.status === 204) return undefined as T;
   const text = await res.text();
-  let data: unknown = undefined;
+  let data: unknown;
+  let json = true;
   try {
     data = text ? JSON.parse(text) : undefined;
   } catch {
     data = text;
+    json = false;
   }
-  if (res.status === 401 && !path.startsWith("/auth/")) {
+  if (res.status === 401 && !SIGN_IN_PATHS.includes(path)) {
     window.dispatchEvent(new Event(UNAUTHORIZED_EVENT));
   }
   if (!res.ok) {
-    const message =
-      typeof data === "object" && data !== null && "error" in data
-        ? String((data as { error: unknown }).error)
-        : `伺服器回應 ${res.status}`;
-    throw new ApiError(res.status, message, data);
+    const { error, code } = (typeof data === "object" && data !== null ? data : {}) as { error?: unknown; code?: unknown };
+    const known = typeof code === "string" && Object.hasOwn(CODE_TEXT, code) ? CODE_TEXT[code] : error;
+    throw new ApiError(res.status, typeof known === "string" && known ? known : statusMessage(res.status), data);
   }
+  if (!json) throw new ApiError(res.status, "伺服器回應的內容看不懂，請重新整理後再試。", data);
   return data as T;
 }
 

@@ -24,8 +24,10 @@ export function providerErrorMessage(search: string): string | null {
   return code && Object.hasOwn(providerErrors, code) ? providerErrors[code] : null;
 }
 
-/** The shared access core reports unconfigured providers in English; show the zh-TW wording instead. */
-export function providerDisabledText(reason: string | null | undefined): string {
-  if (!reason || /not configured/i.test(reason)) return "部署端尚未設定此登入供應商";
-  return reason;
+const disabledReasons: Record<string, string> = {
+  provider_not_configured: "部署端尚未設定此登入供應商",
+};
+/** The access core explains a disabled provider with a stable code; `disabled_reason` is English. */
+export function providerDisabledText(code: string | null): string {
+  return (code && Object.hasOwn(disabledReasons, code) && disabledReasons[code]) || "目前無法使用此登入供應商";
 }

@@ -39,7 +39,7 @@ The data stays on your own machine, in one SQLite file. The interface is in Trad
 <table>
   <tr>
     <td width="50%" valign="top">
-      <a href="docs/images/screenshot-overview-light.png"><img src="docs/images/gallery/overview.webp" alt="Overview: journey chart of a single visit" width="100%"></a>
+      <a href="docs/images/screenshot-overview-light.png"><img src="docs/images/gallery/overview.webp" alt="Overview: key numbers and the journey chart of a single visit" width="100%"></a>
       <br><b>Overview</b><br>Start from one visit and read it as a path
     </td>
     <td width="50%" valign="top">
@@ -59,8 +59,8 @@ The data stays on your own machine, in one SQLite file. The interface is in Trad
   </tr>
   <tr>
     <td width="50%" valign="top">
-      <a href="docs/images/screenshot-install-light.png"><img src="docs/images/gallery/install.webp" alt="Install and settings: collection policy" width="100%"></a>
-      <br><b>Install and settings</b><br>Decide what is collected before anything is
+      <a href="docs/images/screenshot-install-light.png"><img src="docs/images/gallery/install.webp" alt="Install and settings: the snippet for your framework" width="100%"></a>
+      <br><b>Install and settings</b><br>Copy one line, then decide what is collected
     </td>
     <td width="50%" valign="top">
       <a href="docs/images/signal-identity-light.png"><img src="docs/images/gallery/identity.webp" alt="Identity simulator: two browsers merge after sending the same member ID" width="100%"></a>
@@ -111,7 +111,7 @@ Bad fit: real-time ad-platform integrations, joining app and offline data, or hu
 | [Accounts and registration](docs/accounts.md) | The first administrator, member sign-up and review, connected apps |
 | [Development](docs/development.md) | Running it locally, checks, re-capturing the screenshots |
 | [Access guide](docs/access.md) | GitHub / Google sign-in, API keys, OAuth and MCP (in Chinese) |
-| [nginx deployment](docs/nginx-deployment.md) | HTTPS domain, proxy routes, upgrades (in Chinese) |
+| [nginx deployment](docs/nginx-deployment.md) | HTTPS domain, proxy routes, upgrades |
 | [API reference](docs/api.md) | Collection format and endpoints (in Chinese) |
 | [Changelog](CHANGELOG.md) | What changed between versions |
 

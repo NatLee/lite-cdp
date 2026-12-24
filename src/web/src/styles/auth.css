@@ -1,0 +1,168 @@
+/* Sign-in, first login and the story half of the auth pages. */
+.atlas-login {
+  min-height: 100vh;
+  display: grid;
+  grid-template-columns: 1.15fr 1fr;
+}
+.atlas-login-form form {
+  border: 0;
+  padding: 36px;
+  background: transparent;
+}
+.flightplan-route {
+  height: 90px;
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin: 0 20px;
+}
+.first-login-note .eyebrow {
+  margin-bottom: 8px;
+  font-size: 12px;
+}
+.atlas-login-story {
+  position: relative;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  padding: 60px 48px;
+  background: var(--ui-story);
+  color: var(--ui-panel-ink);
+}
+.atlas-login-story .eyebrow {
+  color: var(--ui-story-kicker);
+}
+.atlas-login-story h2 {
+  line-height: 1.3;
+  margin: 40px 0 20px;
+  font-size: clamp(32px, 3.6vw, 44px);
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  color: var(--ui-panel-ink);
+}
+.atlas-login-story p {
+  line-height: 1.8;
+  font-size: 14px;
+  color: var(--ui-panel-muted);
+}
+.login-flightplan {
+  margin-top: 60px;
+  padding: 20px 24px;
+  border: 1px solid var(--ui-story-rule);
+  border-radius: var(--ui-radius);
+  background: var(--ui-story-card);
+}
+.flightplan-top,
+.flightplan-labels {
+  display: flex;
+  justify-content: space-between;
+  color: var(--ui-panel-muted);
+}
+.flightplan-route:before {
+  content: "";
+  position: absolute;
+  width: 100%;
+  height: 1px;
+  background: var(--ui-story-line);
+}
+.flightplan-route i {
+  display: block;
+  width: 14px;
+  height: 14px;
+  border: 1px solid var(--ui-panel-muted);
+  border-radius: 50%;
+  z-index: 1;
+  outline: 0;
+  background: var(--ui-story-dot);
+}
+.flightplan-route i:nth-child(2) {
+  border-color: var(--ui-accent);
+  background: var(--ui-lime);
+}
+.flightplan-labels small {
+  display: block;
+  font: 13px var(--font-sans);
+  letter-spacing: 0;
+  margin-top: 8px;
+  color: var(--ui-panel-text);
+}
+.flightplan-caption {
+  border-top: 1px solid var(--ui-story-rule);
+  padding-top: 20px;
+  margin-top: 24px;
+  color: var(--ui-panel-muted);
+}
+.flightplan-caption b {
+  display: block;
+  margin-top: 8px;
+  font: 600 20px/1.4 var(--font-sans);
+  letter-spacing: -0.01em;
+  color: var(--ui-panel-ink);
+}
+.atlas-login-form {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  padding: 40px 24px;
+  background: var(--ui-bg);
+}
+.atlas-login-form h1 {
+  font-size: 25px;
+  font-weight: 600;
+  letter-spacing: -0.03em;
+}
+.atlas-login-form .btn-primary {
+  padding: 12px;
+  min-height: 44px;
+  background: var(--color-brand-600);
+  color: #fff;
+}
+.atlas-login-form .btn-primary:hover {
+  background: var(--color-brand-700);
+}
+.dark .atlas-login-form .btn-primary {
+  background: var(--color-brand-300);
+  color: #111310;
+}
+.login-footer {
+  font-size: 12px;
+  color: var(--ui-muted);
+  text-align: center;
+  margin-top: 24px;
+  letter-spacing: 0.08em;
+}
+.first-login-note {
+  margin-bottom: 24px;
+  padding: 16px;
+  border: 1px solid var(--ui-rule-strong);
+  border-radius: var(--ui-radius-sm);
+  background: var(--ui-surface-2);
+}
+.first-login-note p:last-child {
+  line-height: 1.8;
+  font-size: 13px;
+}
+
+@media (max-width: 767px) {
+  .atlas-login {
+    grid-template-columns: 1fr;
+  }
+  .atlas-login-story h2 {
+    margin: 24px 0 16px;
+  }
+  .atlas-login-form {
+    padding: 20px 12px 40px;
+  }
+  .atlas-login-form form {
+    padding: 24px;
+  }
+  .login-flightplan {
+    display: none;
+  }
+  .atlas-login-story {
+    padding: 32px;
+  }
+}

@@ -2,25 +2,25 @@
 
 How this repo is checked: the suites and their last counts, the audits, the smoke test, the screenshot and capture workflow with its tooling quirks, and what has not been verified. Read this before running checks or before saying something is verified.
 
-## Suites (last run 2026-12-09 on macOS, all passing)
+## Suites (last run 2026-12-25 on macOS, all passing)
 
 | Check | Command | Last result |
 |---|---|---|
-| Rust format | `cd src/api && cargo fmt --check` | pass |
-| Rust lint | `cd src/api && cargo clippy --all-targets --locked -- -D warnings` | pass |
-| Rust tests | `cd src/api && cargo test --locked` | 71 passed, 0 failed (unit and integration binaries) |
-| access-kit tests | `cargo test --all-features` on a byte-identical scratch copy of `crates/access-kit` (the crate has no `Cargo.lock`, so `--locked` cannot run in place; a copy keeps the vendored folder free of a lockfile and `target/`) | 33 passed, 0 failed |
-| Tracker | `node --test src/api/tests/tracker.test.mjs` | 20 passed |
-| Frontend tests | `cd src/web && pnpm test` | 14 files, 65 tests passed |
+| Rust format | `cargo fmt --all --check` | pass |
+| Rust lint | `cargo clippy --workspace --all-targets --locked -- -D warnings` | pass |
+| Rust tests | `cargo test --workspace --locked` | 155 passed, 0 failed (2026-12-25) |
+| access-kit tests | `cargo test -p access-kit --all-features --locked` | 69 passed, 0 failed (2026-12-25) |
+| Tracker | `node --test src/api/tests/*.test.mjs` (`tracker-server.test.mjs` runs the real tracker against `target/debug/lite-cdp` and skips when it is not built) | 34 passed (2026-12-25) |
+| Frontend tests | `cd src/web && pnpm test` | 17 files, 98 tests passed |
 | Type check and build | `cd src/web && pnpm build` (`tsc -b && vite build`) | pass |
-| Style audit | `python3 docs/frontend_style_audit.py` | PASS, 38 source files |
-| Smoke test | `bash docs/smoke-test.sh http://127.0.0.1:<port>` on a new, empty instance | `smoke test ok` (2026-12-07) |
+| Style audit | `python3 docs/frontend_style_audit.py` | PASS, 44 source files |
+| Smoke test | `bash docs/smoke-test.sh http://127.0.0.1:<port>` on a new, empty instance | `smoke test ok` (2026-12-25) |
 
 There is no frontend lint script. The access-kit has its own suite, which this repo does not normally run; see `crates/access-kit/README.md`.
 
 CI (`.github/workflows/ci.yml`) has three jobs:
 
-- **api:** fmt, clippy `--locked` and test `--locked`.
+- **api:** fmt, clippy `--locked`, test `--locked` and the tracker tests.
 - **web:** `pnpm install --frozen-lockfile`, then test and build.
 - **docker:** builds the standalone image and runs the smoke test against it.
 
@@ -42,7 +42,7 @@ CI (`.github/workflows/ci.yml`) has three jobs:
   - in both themes, any text below WCAG AA (4.5:1, or 3:1 for 24px and 18.66px-bold text) against its composited background; colours were resolved through a canvas so `oklch()` values count;
   - horizontal overflow.
 
-  Result: 0 dark slabs, 0 contrast failures, 0 overflow. Before the change the same pass found the header, navigation, journey instrument, install hero, code blocks and sign-in story as dark slabs, plus 25 contrast failures. Repeat it after any colour change.
+  Result: 0 dark slabs, 0 contrast failures, 0 overflow. Before the change the same pass found the header, navigation, journey instrument, install hero, code blocks and sign-in story as dark slabs, plus 25 contrast failures. Repeat it after any colour change. Repeated on 2026-12-25 over 144 combinations (18 routes, both themes, 1440/1100/768/390 px): 0 findings after fixing one shrunken icon.
 
 ## Screenshot and capture workflow
 
@@ -86,8 +86,8 @@ The "Re-capturing the screenshots" section of `docs/development.md` gives the co
     - optionally `ACCESS_CAPTURE_CALLBACK_PORT`, to pin the OAuth callback fixture to a port you own (random by default).
   - It writes `access-01-login.png`, `access-02-credentials.png`, `access-consent.png`, `access-03-usage.png`, `access-mobile-{light,dark}.png`, records `access-workflow.webm` (needs the ffmpeg shim) and writes `docs/access-qa.json`. `ACCESS_CAPTURE_LEGACY_PACING=1` adds quota pauses.
   - **How it was run on 2026-12-08 and again on 2026-12-09** (PASS, 7 mock checks, 4 themed views):
-    1. Build in `src/api` with `CARGO_PROFILE_DEV_DEBUG=0 cargo build --features access-kit/test-support --bin lite-cdp --example access_probe`. The probe is `target/debug/examples/access_probe`.
-    2. Build the kit's `mock_provider` example with `--features test-support`. Building inside `crates/access-kit` would leave an untracked `Cargo.lock` and `target/` there, so it was built from a scratch copy, with `CARGO_TARGET_DIR` outside the repo and `CARGO_INCREMENTAL=0`.
+    1. Build at the repo root with `CARGO_PROFILE_DEV_DEBUG=0 cargo build --locked -p lite-cdp --features access-kit/test-support --bin lite-cdp --example access_probe`. The probe is `target/debug/examples/access_probe`.
+    2. Build the mock provider at the repo root: `cargo build --locked -p access-kit --features test-support --example mock_provider`.
     3. Start `mock_provider 127.0.0.1:<port>`.
     4. Seed a fresh database with `lite-cdp demo` and start the host. Set `ACCESS_TEST_MOCK_PROVIDER_URL` to the mock origin, and `CDP_PUBLIC_URL` and `ACCESS_PUBLIC_URL` to the host origin.
     5. Run the script with `--url <host origin> --mock-providers`. Set `ACCESS_SCREENSHOT_PASSWORD` to the demo password and `ACCESS_CAPTURE_PROBE` to the probe.
@@ -102,13 +102,13 @@ The "Re-capturing the screenshots" section of `docs/development.md` gives the co
   6. the ad hoc first-login and unconfigured-login shots.
 
   `cover.svg` / `cover-dark.svg` are hand-made SVGs (light and dark, redrawn on 2026-12-09). `cover-preview.png` is the light one rendered at 1440 × 720 the same way `verify-signal-console.py` does: `set_content` of the SVG, `svg{display:block;width:1440px;height:720px}`, screenshot. `docs/frontend_style_audit.py` only scans `src/web/src`, so it does not cover the covers.
+- **`docs/verify-signal-compose.py`** (passed 2026-12-25) builds its own uniquely tagged images, starts them as a disposable Compose project on a free port and removes everything afterwards. Besides collection it checks gzip and cache headers, that a forged `X-Forwarded-For` cannot pass the sign-in limit, that no client address reaches the logs, and that visitors behind two proxies have separate collection limits. The smoke test also passed through nginx that day.
 - **`docs/smoke-test.sh`.** It needs a fresh, empty instance, plus `curl` and `openssl`. It creates its own random admin password and exercises setup, sites, collection, identity, labels, segments and export.
 - **Headless walk.** An uncommitted ad-hoc walk visits every route in light and dark at 1440 and 390 px. On 2026-12-07 and 2026-12-09 it found no console errors, no responses of 400 or above, no text under 12px and no overflow.
 
 ## Not verified (be explicit when reporting)
 
-- The Docker Compose / nginx path, `docs/verify-signal-compose.py` and `docs/verify-insights.py` were not re-run after the 2026-12 UI changes.
-- GitHub and Google sign-in have never been exercised against the real providers; only the feature-gated loopback mock (last run 2026-12-09).
+- GitHub and Google sign-in have never been exercised against the real providers; only the feature-gated loopback mock (last run 2026-12-25).
 - Legal or consent compliance of any real site's integration is out of scope (see the v1.0.0 release notes).
 
 ## Housekeeping

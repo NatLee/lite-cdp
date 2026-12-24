@@ -8,6 +8,8 @@
 
 設定 `ACCESS_GITHUB_CLIENT_ID`、`ACCESS_GITHUB_CLIENT_SECRET`，在 GitHub OAuth app 登記精確回呼 `https://your-domain.example/oauth/callback/github`。Google OAuth client 設定 `ACCESS_GOOGLE_CLIENT_ID`、`ACCESS_GOOGLE_CLIENT_SECRET`，登記 `https://your-domain.example/oauth/callback/google`。正式端點固定於程式；未設定供應商時登入與綁定按鈕會停用並說明原因。HTTPS canonical URL 的外部登入 cookie 帶 Secure。
 
+登入、改密碼、註冊、OAuth 與收資料的次數限制都照對方的位址計算；前面有反向代理時，用 `ACCESS_TRUSTED_PROXIES` 設定剛好幾層（Compose 預設 1），見 [nginx 部署說明](nginx-deployment.md)。
+
 ## 一般 API 與 MCP
 
 在「連線與存取」建立金鑰，選擇 API／MCP 通道與1–90天有效期。原值只顯示一次；關閉即從畫面記憶體清除，列表僅顯示前綴。金鑰不得管理帳號、綁定、其他金鑰或 OAuth client。
@@ -18,23 +20,23 @@
 
 公開動態註冊預設關閉。部署者可選擇 `ACCESS_DYNAMIC_CLIENT_REGISTRATION=true`；公開待用註冊24小時後回收，與管理員註冊配額分開。
 
-OAuth 公開 client 由管理員在原生頁面登記精確 redirect URI，使用 Authorization Code + S256 PKCE。資源只能精確為 canonical URL 加 `/mcp` 或 `/api/v1`，每份授權只能一個。原生同意表單只送 approve／deny；scope、client、resource 由伺服器保存。access token 最長1小時，且不超過原授權30天期限；refresh token 旋轉，重用會撤銷整個家族。金鑰、授權、綁定都可在原生頁面撤銷。
+OAuth 公開 client 由管理員在原生頁面登記精確 redirect URI，使用 Authorization Code + S256 PKCE。資源只能精確為 canonical URL 加 `/mcp` 或 `/api/v1`，每份授權只能一個。原生同意表單只送 approve／deny；scope、client、resource 由伺服器保存。同意頁會顯示授權後前往的網站；應用是自己登記（動態註冊）的會有警告，能改動資料的範圍會另外標示。管理員可在「連線與存取」刪除應用，連同所有人給它的授權。access token 最長1小時，且不超過原授權30天期限；refresh token 旋轉，重用會撤銷整個家族。金鑰、授權、綁定都可在原生頁面撤銷。
 
 ## 稽核語義
 
-一般 API 操作與 MCP tools/call 各算一次；探索、列工具、原有公開收集與通知不計入。先以獨立交易保留 pending 事件／attempt，再執行既有處理器，最後以另一交易更新 outcome 與 UTC 分日統計。保留失敗拒絕執行；完成記錄失敗回503並保留 pending。超過120秒未完成的事件以有界批次恢復為 interrupted。詳細事件90天，彙總可選7／30／90天；pending 與失敗分開顯示。
+一般 API 操作與 MCP tools/call 各算一次；探索、列工具、原有公開收集與通知不計入。先以獨立交易保留 pending 事件／attempt，再執行既有處理器，最後以另一交易更新 outcome 與 UTC 分日統計。保留失敗拒絕執行；完成記錄失敗回503並保留 pending。超過600秒未完成的事件以有界批次恢復為 interrupted。詳細事件90天，彙總可選7／30／90天；pending 與失敗分開顯示。
 
 成員只查本人；管理員可篩所有帳號或指定正整數帳號ID。憑證與綁定管理始終是本人。事件僅含操作名稱、身分參照、狀態、耗時、request ID；不存參數、內容、原始 token、授權碼或 provider profile。SDK payload logging 在 subscriber layer 硬性抑制；舊 HTTP tracer 只記 method 與 MatchedPath 路由樣板。
 
 ## 本機流程證據
 
-[登入與未綁定說明](images/access-01-login.png) · [正式映像未設定供應商](images/access-login-unconfigured.png) · [已綁定與憑證登記](images/access-02-credentials.png) · [原生同意授權](images/access-consent.png) · [真實用量與撤銷](images/access-03-usage.png) · [實際操作錄影](images/access-workflow.webm)。[390px 淺色](images/access-mobile-light.png)／[深色](images/access-mobile-dark.png)。機器核對結果見 [access-qa.json](access-qa.json)。 以上截圖、錄影與 access-qa.json 於 2026-12-09 淺色主題調整後，以 loopback mock 供應商重跑完整流程更新；「正式映像未設定供應商」則是未設定任何供應商憑證時的登入頁。
+[登入與未綁定說明](images/access-01-login.png) · [正式映像未設定供應商](images/access-login-unconfigured.png) · [已綁定與憑證登記](images/access-02-credentials.png) · [原生同意授權](images/access-consent.png) · [真實用量與撤銷](images/access-03-usage.png) · [實際操作錄影](images/access-workflow.webm)。[390px 淺色](images/access-mobile-light.png)／[深色](images/access-mobile-dark.png)。機器核對結果見 [access-qa.json](access-qa.json)。 以上截圖、錄影與 access-qa.json 於 2026-12-25 以 loopback mock 供應商重跑完整流程更新；「正式映像未設定供應商」則是未設定任何供應商憑證時的登入頁。
 
 `docs/capture-access.py --url http://127.0.0.1:PORT --mock-providers` 只允許隔離 loopback fixture；密碼從 `ACCESS_SCREENSHOT_PASSWORD` 讀取，官方 SDK probe 位置從 `ACCESS_CAPTURE_PROBE` 讀取（以 `cargo build --example access_probe` 由 `src/api/examples/access_probe.rs` 建置），OAuth 回呼 fixture 的埠可用 `ACCESS_CAPTURE_CALLBACK_PORT` 固定（預設隨機），不印出祕密。mock 建置需 `--features access-kit/test-support` 與 `ACCESS_TEST_MOCK_PROVIDER_URL`，正式 Docker 不開此 feature。固定 mock 可簽署 Google JWT，僅證明本機流程；未宣稱使用正式 GitHub／Google credentials 上線驗證。
 
 ## 快照
 
-不可變核心：`crates/access-kit`；來源 SHA256 `90c4dc43d5aaf84cc397bbb2415194dea5e4356a5b1b58800794f5628717a008`，schema SHA256 `2136a40464eb605f53101d589b5a22dbb07fac3a66e0105072e0081407a358f3`。`src/api/migrations/0002_access.sql`、`0003_access_client_registration.sql` 與核心 0001／0002 byte-identical；`0004_registration.sql` 以核心 `0003_registration.sql` 原文開頭，再加本機帳號欄位（`src/api/tests/access.rs` 核對）。以 `python crates/access-kit/scripts/snapshot.py --check` 核對。
+不可變核心：`crates/access-kit`；來源與 schema 的 SHA256 記在 `crates/access-kit/SNAPSHOT.json`。`src/api/migrations/0002_access.sql`、`0003_access_client_registration.sql` 與核心 0001／0002 byte-identical；`0004_registration.sql` 以核心 `0003_registration.sql` 原文開頭，再加本機帳號欄位（`src/api/tests/access.rs` 核對）。以 `python crates/access-kit/scripts/snapshot.py --check` 核對。
 
 ## 使用者註冊與管理員審核
 

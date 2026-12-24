@@ -29,7 +29,7 @@ function More({ to, children }: { to: string; children: string }) {
   return (
     <Link
       to={to}
-      className="inline-flex items-center gap-1 text-xs text-brand-700 hover:underline dark:text-brand-300"
+      className="inline-flex items-center gap-1 text-sm text-brand-700 hover:underline dark:text-brand-300"
     >
       {children} <ArrowRight className="size-4" />
     </Link>
@@ -55,7 +55,7 @@ export function OverviewPage() {
         <>
           <ErrorBanner message={error} />
           <button
-            className="btn btn-secondary mb-4"
+            className="btn btn-secondary my-4"
             onClick={() => void reload()}
           >
             重新載入總覽
@@ -83,9 +83,8 @@ export function OverviewPage() {
         </div>
       )}
       {data && data.totals.people > 0 && (
-        <div className="flex flex-col gap-4">
-          <JourneyExplorer key={site.id} siteId={site.id} />
-          <div className="atlas-metrics grid grid-cols-2 gap-4 lg:grid-cols-4">
+        <div className="flex flex-col gap-6">
+          <div className="atlas-metrics">
             <StatCard
               label="累計訪客"
               value={data.totals.people}
@@ -127,14 +126,10 @@ export function OverviewPage() {
               />
             </StatCard>
           </div>
-          <div className="observatory-section-title">
-            <span>02 / AUDIENCE & SIGNAL</span>
-            <h2>從一段旅程，到整體樣貌。</h2>
-            <p>目前的訪客分布，以及最近 30 天的流量。</p>
-          </div>
+          <JourneyExplorer key={site.id} siteId={site.id} />
           <TrafficExplorer daily={data.daily} />
           <EngagementAtlas data={data} base={base} />
-          <div className="atlas-insights grid grid-cols-1 gap-4 lg:grid-cols-2">
+          <div className="atlas-insights">
             <section className="card">
               <CardHeader
                 title="最多人看的頁面"
@@ -207,7 +202,7 @@ export function OverviewPage() {
               />
               {data.recent_identified.length === 0 ? (
                 <p className="px-4 py-8 text-center text-sm text-zinc-500 sm:px-5 dark:text-zinc-400">
-                  還沒有。訪客登入或留下 email 時呼叫{" "}
+                  還沒有。訪客登入時呼叫{" "}
                   <code className="font-mono">cdp.identify()</code>
                   ，就知道是誰。
                 </p>
@@ -220,7 +215,7 @@ export function OverviewPage() {
                     >
                       <PersonLink siteId={site.id} person={p} />
                       <span className="shrink-0 text-xs text-zinc-500 dark:text-zinc-400">
-                        {timeAgo(p.identified_at)}
+                        {p.identified_at && timeAgo(p.identified_at)}
                       </span>
                     </li>
                   ))}

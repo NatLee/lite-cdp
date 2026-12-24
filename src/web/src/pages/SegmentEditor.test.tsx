@@ -1,4 +1,4 @@
-import { screen, waitFor } from "@testing-library/react";
+import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { expect, test } from "vitest";
 import { fakeApi } from "../test/fakeApi";
@@ -85,4 +85,30 @@ test("打開存好的分群會帶出原本的條件", async () => {
     "href",
     "/s/7/people?segment_id=9",
   );
+});
+
+test("所有人又沒有條件時不能存；建立後直接留在編輯頁，不用重新讀取", async () => {
+  const calls = fakeApi({
+    ...common,
+    "POST /sites/7/segments/preview": () => ({ count: 4, total: 12, sample: [] }),
+    "POST /sites/7/segments": (body) => ({ ...segment, ...(body as object) }),
+    "PATCH /sites/7/segments/9": (body) => ({ ...segment, ...(body as object) }),
+  });
+  renderApp("/s/7/segments/new");
+
+  await userEvent.type(await screen.findByLabelText("名稱"), "會員");
+  expect(screen.getByRole("button", { name: "建立分群" })).toBeDisabled();
+  expect(screen.getByText("對象是「所有人」時，至少要有一個條件。")).toBeInTheDocument();
+  await userEvent.click(screen.getByRole("radio", { name: "會員" }));
+  await userEvent.click(screen.getByRole("button", { name: "建立分群" }));
+  expect(await screen.findByRole("heading", { name: "會員", level: 1 })).toBeInTheDocument();
+  expect(calls.some((c) => c.path === "/sites/7/segments/9")).toBe(false);
+
+  // 改名存檔之後，標題跟著換
+  await userEvent.type(screen.getByLabelText("名稱"), "名單");
+  // 剛建立完也還是會看著沒存的變更
+  await userEvent.click(screen.getAllByRole("link", { name: "標籤" })[0]);
+  await userEvent.click(within(screen.getByRole("dialog", { name: "還有沒儲存的變更" })).getByRole("button", { name: "取消" }));
+  await userEvent.click(screen.getByRole("button", { name: "儲存" }));
+  expect(await screen.findByRole("heading", { name: "會員名單", level: 1 })).toBeInTheDocument();
 });

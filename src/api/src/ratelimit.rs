@@ -6,11 +6,21 @@ use std::{
     time::{Duration, Instant},
 };
 
+/// 最多同時記幾個來源。滿了先忘掉過期的，再忘掉最舊的；不會整個清空，
+/// 不然只要有人用大量位址灌進來，所有人的限制就一起歸零。
+const CAPACITY: usize = 10_000;
+
+/// 一個來源這段時間的開始和送過幾次。
+struct Window {
+    since: Instant,
+    count: u32,
+}
+
 pub struct RateLimiter {
     /// 0 是不限制
     limit: u32,
     window: Duration,
-    hits: Mutex<HashMap<String, Vec<Instant>>>,
+    hits: Mutex<HashMap<String, Window>>,
 }
 
 impl RateLimiter {
@@ -31,21 +41,41 @@ impl RateLimiter {
         if self.limit == 0 {
             return true;
         }
+        // 鎖中毒時保留已經記下的次數，不能因此重置限制
         let mut hits = self.hits.lock().unwrap_or_else(PoisonError::into_inner);
-        // 太多不同的來源時，先把過期的清掉，避免被灌爆
-        if hits.len() > 10_000 {
-            hits.retain(|_, times| {
-                times
-                    .last()
-                    .is_some_and(|t| now.duration_since(*t) < self.window)
-            });
+        let live = |w: &Window| now.duration_since(w.since) < self.window;
+        match hits.get_mut(key) {
+            Some(w) if live(w) => {
+                if w.count >= self.limit {
+                    return false;
+                }
+                w.count += 1;
+            }
+            Some(w) => {
+                *w = Window {
+                    since: now,
+                    count: 1,
+                }
+            }
+            None => {
+                if hits.len() >= CAPACITY {
+                    hits.retain(|_, w| live(w));
+                }
+                if hits.len() >= CAPACITY {
+                    let oldest = hits.iter().min_by_key(|(_, w)| w.since);
+                    if let Some(oldest) = oldest.map(|(key, _)| key.clone()) {
+                        hits.remove(&oldest);
+                    }
+                }
+                hits.insert(
+                    key.to_owned(),
+                    Window {
+                        since: now,
+                        count: 1,
+                    },
+                );
+            }
         }
-        let times = hits.entry(key.to_owned()).or_default();
-        times.retain(|t| now.duration_since(*t) < self.window);
-        if times.len() >= self.limit as usize {
-            return false;
-        }
-        times.push(now);
         true
     }
 }
@@ -63,6 +93,28 @@ mod tests {
         assert!(!limiter.allow_at("a", start));
         assert!(limiter.allow_at("b", start), "別的來源不受影響");
         assert!(limiter.allow_at("a", start + Duration::from_secs(61)));
+    }
+
+    #[test]
+    fn a_flood_of_addresses_stays_bounded_and_does_not_reset_the_others() {
+        let limiter = RateLimiter::new(1, Duration::from_secs(60));
+        let start = Instant::now();
+        assert!(limiter.allow_at("first", start));
+        for n in 0..CAPACITY {
+            let later = start + Duration::from_millis(1 + n as u64);
+            assert!(limiter.allow_at(&format!("flood-{n}"), later));
+        }
+        let end = start + Duration::from_secs(20);
+        assert_eq!(limiter.hits.lock().unwrap().len(), CAPACITY);
+        assert!(limiter.allow_at("first", end), "滿了只忘掉最舊的");
+        assert!(
+            !limiter.allow_at(&format!("flood-{}", CAPACITY - 1), end),
+            "其他來源的次數還在"
+        );
+        // 過期的先清掉，不用動到還有效的
+        let expired = start + Duration::from_secs(75);
+        assert!(limiter.allow_at("after", expired));
+        assert_eq!(limiter.hits.lock().unwrap().len(), 2);
     }
 
     #[test]

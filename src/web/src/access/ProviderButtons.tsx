@@ -2,7 +2,6 @@ import { useEffect, useState } from "react";
 import { accessRequest } from "./api";
 import { safeAuthorizeNext, providerDisabledText, providerErrorMessage } from "./navigation";
 import type { Provider } from "./types";
-import "./access.css";
 
 export function ProviderButtons() {
   const [providers, setProviders] = useState<Provider[]>([]);
@@ -17,12 +16,12 @@ export function ProviderButtons() {
     window.location.assign(provider.login_start_url + (next ? `?next=${encodeURIComponent(next)}` : ""));
   };
   return <section className="access-provider-login" aria-label="外部帳號登入">
-    <p>已綁定的帳號可使用外部登入；新成員請使用註冊入口，既有成員可登入後綁定。</p>
+    <p>用已經綁定的外部帳號登入；還沒綁定的話，先用帳號密碼登入再到「連線與存取」綁定。</p>
     {providerErrorMessage(window.location.search) && <p role="alert">{providerErrorMessage(window.location.search)}</p>}
     {error && <p>{error}</p>}
     <div>{providers.map(provider => <div key={provider.provider}>
       <button className="btn btn-secondary w-full" type="button" disabled={!provider.enabled} onClick={() => start(provider)}>使用 {provider.name} 登入</button>
-      {!provider.enabled && <p className="hint">{providerDisabledText(provider.disabled_reason)}</p>}
+      {!provider.enabled && <p className="hint">{providerDisabledText(provider.disabled_code)}</p>}
     </div>)}</div>
   </section>;
 }

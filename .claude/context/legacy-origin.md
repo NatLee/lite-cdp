@@ -55,7 +55,7 @@ It was an internal web-tracking CDP split across two Python services. Two more p
 
 | Legacy | Lite CDP |
 |---|---|
-| JWT pair stored in `localStorage` | Argon2 password, HttpOnly `cdp_session` cookie (30 days, stored as SHA-256), same-origin guard on `/api`, login lockout (`src/api/src/auth.rs`) |
+| JWT pair stored in `localStorage` | Argon2 password, HttpOnly `cdp_session` cookie (30 days, stored as SHA-256), same-origin guard on `/api`, login attempt limit per client address (access-kit `LoginGuard`) |
 | Superuser created at container start; Django admin | `/first-login` creates the only first admin atomically; **Settings** (帳號設定) manages accounts; CLI `lite-cdp reset-password` |
 | Sign-up page without review | Registration modes closed (default), approval and open, with an audit log (access-kit plus `0004_registration.sql`) |
 | One tenant per operator, injected by the proxy | Many sites. Admins see all sites; members see only their assigned sites. Membership is checked on every route and REST/MCP operation |

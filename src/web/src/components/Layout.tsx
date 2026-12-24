@@ -16,7 +16,7 @@ import {
   X,
   type LucideIcon,
 } from "lucide-react";
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import {
   Link,
   NavLink,
@@ -30,8 +30,9 @@ import { api } from "../api";
 import { useApp, useUser } from "../context";
 import { ROLE_LABEL } from "../lib/format";
 import { useAsync } from "../lib/hooks";
-import { applyTheme, storedTheme, type ThemeChoice } from "../lib/theme";
+import { applyTheme, followSystemTheme, storedTheme, type ThemeChoice } from "../lib/theme";
 import type { Site } from "../types";
+import { LoadBoundary } from "./LoadBoundary";
 import { Empty, ErrorBanner, Loading } from "./ui";
 
 /** Layout 交給每一頁的東西：看得到的網站，和重新載入的函式。 */
@@ -51,7 +52,8 @@ export function useSite(): Site {
 
 const LAST_SITE_KEY = "cdp.site";
 
-function lastSiteId(): number | null {
+/** 上次看的網站；選單和首頁共用。 */
+export function lastSiteId(): number | null {
   try {
     return Number(localStorage.getItem(LAST_SITE_KEY)) || null;
   } catch {
@@ -86,23 +88,15 @@ function Brand() {
     <Link to="/" className="brand flex items-center gap-3">
       <img src="/favicon.svg" alt="" className="size-8" />
       <span className="leading-tight">
-        <span className="block text-sm font-semibold tracking-tight">
+        <span>
           Lite CDP
         </span>
-        <span className="block text-xs text-zinc-500 dark:text-zinc-400">
+        <span>
           SIGNAL CONSOLE
         </span>
       </span>
     </Link>
   );
-}
-
-function navClass(isActive: boolean): string {
-  return `atlas-nav-link flex items-center gap-3 rounded-lg px-3 py-2 text-sm transition-colors ${
-    isActive
-      ? "bg-brand-50 font-semibold text-brand-700 dark:bg-brand-950/70 dark:text-brand-200"
-      : "text-zinc-600 hover:bg-zinc-100 hover:text-zinc-900 dark:text-zinc-400 dark:hover:bg-zinc-800 dark:hover:text-zinc-100"
-  }`;
 }
 
 function NavItems({
@@ -121,7 +115,7 @@ function NavItems({
           key={to}
           to={prefix + to}
           onClick={onNavigate}
-          className={({ isActive }) => navClass(isActive)}
+          className="atlas-nav-link"
         >
           <Icon className="size-4" />
           {label}
@@ -166,7 +160,7 @@ function SidebarNav({
           </label>
           <select
             id={onNavigate ? "site-switcher-mobile" : "site-switcher"}
-            className="input mb-2 font-semibold"
+            className="input font-semibold"
             value={current.id}
             onChange={(e) => {
               // 換網站時留在同一種頁面
@@ -209,7 +203,7 @@ interface ThemeControls {
 function ThemeToggle({ theme, onThemeChange }: ThemeControls) {
   return (
     <div
-      className="flex rounded-lg bg-zinc-100 p-1 dark:bg-zinc-800"
+      className="theme-toggle"
       role="radiogroup"
       aria-label="外觀"
     >
@@ -220,11 +214,6 @@ function ThemeToggle({ theme, onThemeChange }: ThemeControls) {
           aria-checked={theme === value}
           title={label}
           onClick={() => onThemeChange(value)}
-          className={`flex flex-1 items-center justify-center rounded py-1 transition-colors ${
-            theme === value
-              ? "bg-white text-brand-700  dark:bg-zinc-950 dark:text-brand-300"
-              : "text-zinc-500 hover:text-zinc-800 dark:text-zinc-400 dark:hover:text-zinc-100"
-          }`}
         >
           <Icon className="size-4" />
           <span className="sr-only">{label}</span>
@@ -270,13 +259,31 @@ function SidebarFooter({ theme, onThemeChange }: ThemeControls) {
 
 export function Layout() {
   const [theme, setTheme] = useState<ThemeChoice>(storedTheme);
-  useEffect(() => applyTheme(theme), [theme]);
+  useEffect(() => {
+    applyTheme(theme);
+    if (theme === "system") return followSystemTheme();
+  }, [theme]);
   const [open, setOpen] = useState(false);
   const location = useLocation();
   const { data, error, reload } = useAsync(() => api.sites(), []);
   const sites = data ?? [];
 
   useEffect(() => setOpen(false), [location.pathname]);
+
+  // 選單打開時焦點進到選單裡，按 Esc 可以關，關掉回到原本的按鈕
+  const menuButton = useRef<HTMLButtonElement>(null);
+  const closeButton = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    closeButton.current?.focus();
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && setOpen(false);
+    window.addEventListener("keydown", onKey);
+    const button = menuButton.current;
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      button?.focus();
+    };
+  }, [open]);
 
   return (
     <div className="atlas-app min-h-screen">
@@ -290,6 +297,7 @@ export function Layout() {
             <SidebarFooter theme={theme} onThemeChange={setTheme} />
           </div>
           <button
+            ref={menuButton}
             className="btn btn-ghost px-2 lg:hidden"
             onClick={() => setOpen(true)}
             aria-label="開啟選單"
@@ -311,6 +319,7 @@ export function Layout() {
             <div className="flex items-center justify-between px-2">
               <Brand />
               <button
+                ref={closeButton}
                 className="btn btn-ghost px-2"
                 onClick={() => setOpen(false)}
                 aria-label="關閉選單"
@@ -326,7 +335,7 @@ export function Layout() {
         </div>
       )}
 
-      <main className="min-w-0 flex-1">
+      <main className="min-w-0 flex-1" inert={open}>
         {error && (
           <PageBody>
             <ErrorBanner message={error} />
@@ -338,9 +347,11 @@ export function Layout() {
           </PageBody>
         )}
         {data && (
-          <Outlet
-            context={{ sites, reloadSites: reload } satisfies SitesContext}
-          />
+          <LoadBoundary at={location.pathname}>
+            <Outlet
+              context={{ sites, reloadSites: reload } satisfies SitesContext}
+            />
+          </LoadBoundary>
         )}
       </main>
     </div>
@@ -374,7 +385,7 @@ export function SiteScope() {
 
 export function PageBody({ children }: { children: ReactNode }) {
   return (
-    <div className="page-body mx-auto max-w-7xl px-4 py-6 sm:px-7 lg:px-10 lg:py-8">
+    <div className="page-body">
       {children}
     </div>
   );

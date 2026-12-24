@@ -54,27 +54,38 @@
 | `key` | 網站的追蹤金鑰，必填 |
 | `anon_id` | 必填。同一個瀏覽器（或裝置）要一直用同一個，自己產生一個隨機字串就好：8 到 64 個字元，只能用英數字、`-` 和 `_` |
 | `session_id` | 可以不給。同一次造訪的事件用同一個，時間軸會照它分段。最多 64 個字元，可以用的字元同上 |
+| `sent_at` | 選填 RFC 3339 時間：送出當下客戶端的時鐘。和伺服器差超過 5 分鐘時，用這個差距校正 `happened_at` |
 | `consent` | 網站要求同意時必須為 `true`，否則回 `403`；這是客戶端主張，不是同意稽核紀錄 |
 | `events` | 一次最多 50 個，可以是空的（只送 `identify`）|
 | `events[].event_id` | 建議提供：8–64 個 ASCII 英數字、`-`、`_`；同站唯一，重試沿用。省略時保留舊版行為，無法去重 |
-| `events[].happened_at` | 選填 RFC 3339 時間，允許過去 7 天至未來 5 分鐘；省略時以接收時間為事件時間。伺服器另存 `received_at` |
+| `events[].happened_at` | 選填 RFC 3339 時間，允許過去 7 天至未來 5 分鐘（以 `sent_at` 校正後計算）；省略時以接收時間為事件時間。伺服器另存 `received_at` |
 | `events[].type` | `pageview`、`click`、`scroll`、`custom` |
 | `events[].name` | `custom` 是事件名稱；`click` 是按鈕或連結的文字（或 `data-cdp-click` 的值）|
 | `events[].url` | HTTP(S) 頁面網址，清理後最多 2000 bytes；無網址的伺服器 custom event 可省略 |
 | `events[].title`、`events[].referrer` | 頁面標題、從哪裡連進來 |
 | `events[].props` | 任意的 JSON 物件，最多 2 KB |
 | `identify.user_id` | 網站內穩定、區分大小寫的會員 ID；去除頭尾空白，最多 128 bytes，不含控制字元 |
-| `identify.email` | 選填聯絡 email，轉小寫。未提供 `user_id` 時才使用允許的舊版 email-only 路徑 |
+| `identify.email` | 選填聯絡 email，轉小寫；格式不對時只丟掉這一欄。未提供 `user_id` 時才使用允許的舊版 email-only 路徑 |
 | `identify.name`、`identify.account` | 選填基本欄位，各最多保留 80 字元 |
 | `identify.traits` | 自訂平面屬性，最多保留 20 個字串／數字／布林值，另受站台 `allowed_traits` 白名單限制 |
 | `identify.mutation_id`、`identify.revision` | 必須成對提供或一起省略。ID 為 8–64 個 ASCII 英數字、`-`、`_`；revision 為 1–9,007,199,254,740,991 的整數，依同站／同匿名裝置協調順序 |
 | `identify.proof` | 選填 `{expires_at, signature}`；到期時間為 Unix 秒，須未過期且最多在一小時後。HMAC-SHA256 只驗證 user_id，格式見 [簽署會員 ID](tracking.md#signed-member-ids) |
-| `identity_context` | 取得正式 collector 的身分確認後，後續事件可帶 `{mutation_id, revision}`；不能與 `identify` 同時提供，且必須符合該裝置目前已接受的身分版本 |
+| `identity_context` | 取得正式 collector 的身分確認後，後續事件可帶 `{mutation_id, revision, user_id}`（舊版 email-only 主張改帶 `email`）；不能與 `identify` 同時提供。版本要是該裝置目前的版本，或主體和裝置目前的人相同；主體只用來比對，不會建立或改變身分 |
 | `test_token` | 選填安裝測試碼；通過政策篩選與格式檢查後，有效碼只寫測試回執，錯站或過期碼回 `403`。不建立人物、裝置、事件或標籤；全部內容被政策排除的例外見下方 |
 
 同站相同 `user_id` 才會明確連接不同瀏覽器；匿名人物的歷史會接到該會員。已辨識人物切換帳號只改變往後事件的歸屬，不搬走前一位會員的歷史。不同 `user_id` 不會因 email 相同而合併。舊版 email-only 匹配只在 email-only 人物間進行，並可用 `legacy_email=false` 停用；升級規則見 [身分演算法](tracking.md#the-identity-algorithm)。
 
-正常處理回 `204`、沒有 body，但不代表新增了資料：重複事件、舊身分封包、爬蟲或政策排除也可能回 `204`。涉及身分時可讀 `X-CDP-Identity`：`applied` 已套用、`replayed` 已處理過、`current` context 符合目前版本、`stale` 版本過舊／衝突；此 header 已開放跨來源讀取。`stale` 封包內事件也會丟棄，避免歸給後來登入的帳號。
+正常處理回 `204`、沒有 body，但不代表新增了資料：重複事件、舊身分封包、爬蟲或政策排除也可能回 `204`。
+
+個別事件或身分欄位不合格時只丟那一項，其餘照收，回 `200` 說明沒收的是哪些：
+
+```json
+{ "rejected": [{ "field": "events[2]", "error": "custom 事件要有 name" }, { "field": "identify.email", "error": "email 的格式不對" }] }
+```
+
+`events[2]` 的編號是送出時的位置，從 0 開始。這些項目原樣重送也不會被接受。`identify` 沒有可用的 `user_id` 或 email 時，事件只在這個瀏覽器還沒有登入過任何人時照收（仍為匿名），否則視為 `stale`，避免歸給裝置上原本的會員。一項能用的都沒有時回 `400`。
+
+涉及身分時可讀 `X-CDP-Identity`：`applied` 已套用、`replayed` 已處理過或較舊但是同一個人（事件照收，個人資料不變）、`current` context 屬於裝置目前的人、`stale` 屬於別人或無法判斷；此 header 已開放跨來源讀取。`stale` 封包內事件也會丟棄，避免歸給後來登入的帳號。
 
 若政策移除封包中的全部事件與身分主張，例如只送已停用的 click／scroll 且沒有 identify，collector 會提前回 `204`。這時不驗證 `test_token`、不寫測試回執，也不寫 analytics；不能以 `204` 判定測試碼有效或安裝測試已完成。
 
@@ -84,11 +95,12 @@
 
 | 狀態碼 | 什麼時候 |
 |---|---|
-| `400` | JSON／ID／時間／mutation-context 格式不符、沒有事件或 identify、不認得的事件種類、一次超過 50 個事件 |
+| `200` | 收下了，但有些事件或身分欄位沒收，見上方 `rejected` |
+| `400` | JSON／`anon_id`／`session_id`／mutation-context 格式不符、沒有任何可用的事件或 identify、一次超過 50 個事件 |
 | `403` | 來源不允許、網站停收、缺少要求的同意、尊重的 DNT=1、身分簽章缺少／無效；通過政策篩選與格式檢查後的測試碼錯站／過期 |
 | `404` | 沒有這個追蹤金鑰（換過金鑰之後，舊的也是 404）|
 | `413` | 內容超過 64 KB |
-| `429` | 同一個 IP 送得太頻繁（`CDP_RATE_LIMIT`，預設一分鐘 600 次）|
+| `429` | 同一個位址送得太頻繁（`CDP_RATE_LIMIT`，預設一分鐘 600 次；IPv6 以 /64 為一個位址）|
 
 collector 一般回應帶 `Access-Control-Allow-Origin: *`；是否收取仍檢查站台政策。有 `Origin` 時依允許清單判定；無 `Origin` 的伺服器請求不受這項來源限制，因此追蹤金鑰不是身分驗證憑證。要求同意的網站仍需 `consent: true`；`respect_dnt` 啟用且 HTTP `DNT: 1` 時拒收。URL credentials/hash 一律移除，query、referrer、click/scroll 與 traits 依目前政策清理；custom props 內任意文字不會遞迴遮罩。正式 analytics 不收已辨識爬蟲。IP 只用來限制流量，不存入 analytics。
 
@@ -113,7 +125,7 @@ curl -i https://cdp.example.com/collect -d '{
 | 方法 | 路徑 | 說明 |
 |---|---|---|
 | `GET` | `/api/health` | 回 `ok` |
-| `GET` | `/api/meta` | `{version, public_url, retention_days}` |
+| `GET` | `/api/meta` | `{version, public_url, retention_days, export_limit}`；`export_limit` 是一次 CSV 匯出最多幾個人 |
 
 ### 登入和帳號
 
@@ -121,7 +133,7 @@ curl -i https://cdp.example.com/collect -d '{
 |---|---|---|---|
 | `GET` | `/api/auth/state` | | `{setup_required, user}`；`setup_required` 是還沒有任何帳號 |
 | `POST` | `/api/auth/setup` | | 建立第一個管理員並登入：`{username, password, display_name?}`。已經有帳號之後回 `409` |
-| `POST` | `/api/auth/login` | | `{username, password}`，回使用者並設定 cookie。同一個帳號連續失敗 5 次會暫時鎖住 |
+| `POST` | `/api/auth/login` | | `{username, password}`，回使用者並設定 cookie。同一個位址對同一個帳號 5 分鐘內猜錯 5 次，或總共猜錯 30 次，之後回 `429`；別的位址不受影響，所以沒有人能把別人的帳號鎖住 |
 | `POST` | `/api/auth/logout` | | |
 | `PATCH` | `/api/auth/me` | | `{display_name?}` |
 | `POST` | `/api/auth/password` | | `{current_password, new_password}`，其他裝置上的登入會一起登出 |
@@ -153,7 +165,7 @@ curl -i https://cdp.example.com/collect -d '{
 | `url` | 網站的網址，可以空著 |
 | `allowed_origins` | 只收這些來源送來的資料，例如 `["https://shop.example.com"]`；空的就不限制。最多 20 個 |
 | `active` | `false` 就停收，已經收到的都還在 |
-| `member_ids` | 看得到這個網站的成員 |
+| `member_ids` | 看得到這個網站的成員，會換掉整份名單。停用中的帳號不在 `members` 裡，沒列到也會保留，重新啟用後仍看得到原本的網站 |
 | `collection_policy` | 採集與身分政策，完整欄位如下；一般站台回應包含政策，但不包含簽署密鑰 |
 
 `POST` 省略政策會使用舊版預設；`PATCH` 完全省略政策會保留原設定。若傳入 `collection_policy`，會取代整個政策物件，內部省略欄位使用下表預設，**不是逐欄合併**。建議先讀取完整政策，再修改與送回。
@@ -174,7 +186,7 @@ curl -i https://cdp.example.com/collect -d '{
 
 三種清單各最多 30 項，每項非空白、最多 120 bytes、不含控制字元；清單限制或不支援的模式回 `400` JSON 錯誤，未知政策欄位在 JSON 解析階段回 `422` 英文純文字。UI「最少採集設定」需儲存後生效。SDK 在下次文件載入時取得新設定，collector 立即依目前政策檢查。
 
-安裝回執包含清理後的 events、origin、identity 的 user_id/email/verified、consent_checked、bot 與 `analytics_written: false`。讀到過期回執不代表還可送入；到期後不接受新回執，建立新測試時清除已過期資料。全部內容被政策排除的封包回 `204` 且不產生回執。測試模式的使用與排錯見 [實際安裝回執](tracking.md#real-installation-receipt)。
+安裝回執包含清理後的 events、沒收的 rejected、origin、identity 的 user_id/email/verified、consent_checked、bot 與 `analytics_written: false`。讀到過期回執不代表還可送入；到期後不接受新回執，建立新測試時清除已過期資料。全部內容被政策排除的封包回 `204` 且不產生回執。測試模式的使用與排錯見 [實際安裝回執](tracking.md#real-installation-receipt)。
 
 以下的路徑都在 `/api/sites/<id>` 底下。
 
@@ -200,7 +212,7 @@ curl -i https://cdp.example.com/collect -d '{
 | 方法 | 路徑 | 管理員 | 說明 |
 |---|---|---|---|
 | `GET` | `/people` | | 清單，回 `{items, total, page, per_page}` |
-| `GET` | `/people/export` | | 同樣的篩選條件，匯出 CSV（最多 50,000 人）|
+| `GET` | `/people/export` | | 同樣的篩選條件，匯出 CSV（最多 50,000 人，照 `sort` 排序取前面的；上限見 `/api/meta` 的 `export_limit`，符合的總人數看 `GET /people` 的 `total`），含 email 和 `user_id`；以 `=`、`+`、`-`、`@` 開頭的內容前面會加單引號 |
 | `GET` | `/people/<pid>` | | 一個人：基本資料加上 `traits`、`events`、`sessions`、`labels`（含 `hits`）、`devices`、`referrers`、`top_pages` |
 | `GET` | `/people/<pid>/events` | | 時間軸，新的在前，回 `{items, next_before}` |
 | `DELETE` | `/people/<pid>` | ✓ | 刪掉這個人和他所有的事件。他的瀏覽器下次再來會被當成新的匿名訪客 |

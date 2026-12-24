@@ -23,7 +23,7 @@ use crate::{
 };
 
 /// 匯出最多幾個人。
-const EXPORT_LIMIT: i64 = 50_000;
+pub const EXPORT_LIMIT: i64 = 50_000;
 
 /// Disjoint current last-seen cohorts; shared with the overview.
 #[derive(Clone, Copy, Deserialize, Serialize)]
@@ -338,6 +338,7 @@ pub async fn export(
         "最後一次來",
         "認出來的時間",
         "標籤",
+        "user_id",
     ])?;
     for person in people {
         let labels: Vec<&str> = person.labels.iter().map(|l| l.name.as_str()).collect();
@@ -350,6 +351,7 @@ pub async fn export(
             person.last_seen,
             person.identified_at.unwrap_or_default(),
             csv_safe(&labels.join("、")),
+            csv_safe(&person.user_id),
         ])?;
     }
     let rows = writer.into_inner().map_err(|e| anyhow::anyhow!("{e}"))?;

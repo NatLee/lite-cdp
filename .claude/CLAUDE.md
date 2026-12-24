@@ -11,23 +11,25 @@ Lite CDP, shown in the UI as **Signal Console**, is a small self-hosted customer
 | Path | Contents |
 |---|---|
 | `src/api/` | Rust server binary `lite-cdp` (axum 0.8, SQLx, SQLite). It serves the admin API under `/api`, the collector `/collect`, the tracker `/t.js` (source `src/api/src/tracker.js`) and `/tracker-config/{key}`, plus the SPA fallback. Migrations are in `src/api/migrations/`; CLI subcommands are `demo` and `reset-password <user>`. |
-| `src/api/tests/` | Rust integration tests, plus `tracker.test.mjs` for the browser tracker (Node test runner). |
+| `src/api/tests/` | Rust integration tests, plus `tracker.test.mjs` for the browser tracker and `tracker-server.test.mjs` for the tracker against the real server (Node test runner). |
 | `crates/access-kit/` | Vendored shared access core: account linking, API keys, OAuth, MCP at `/mcp`, REST at `/api/v1`, usage audit. **Do not edit it.** It is a checksummed snapshot (`SNAPSHOT.json`). This app's adapter is `src/api/src/access.rs` plus `access_registry.rs`. |
-| `src/web/` | Vite 7, React 19, react-router 7, Tailwind 4, lucide-react and vitest. CSS loads in this order: `index.css` (which imports `journey-motion.css`), then `signal-console.css`, then `polish.css`, the final token layer. |
+| `src/web/` | Vite 7, React 19, react-router 7, Tailwind 4, lucide-react and vitest. `index.css` is the only CSS entry: it imports `styles/tokens.css` (all colours) and then the shared and per-area files into `@layer components`, so Tailwind utilities in the TSX win. |
 | `deploy/`, `Dockerfile`, `docker-compose.yml` | nginx config for Compose. Dockerfile targets are `runtime` (internal API), `frontend` (nginx + SPA) and `standalone`. Compose publishes only nginx, on port 8585. |
 | `docs/` | Bilingual pages behind the README (`tour.md`, `configuration.md`, `accounts.md`, `development.md`, each with a `.zh_tw.md` twin), API reference (`api.md`), tracking contract (`tracking.md`), access, deployment and verification records, capture and verify scripts (`*.py`), `smoke-test.sh` and `images/`. `docs/superpowers/` holds the earlier specs and plans. |
 
 ## Commands
 
 ```bash
-# Backend (run in src/api)
-cargo fmt --check && cargo clippy --all-targets -- -D warnings && cargo test
+# Backend (one Cargo workspace: run at the repo root; build output is ./target)
+cargo fmt --all --check && cargo clippy --workspace --all-targets --locked -- -D warnings && cargo test --workspace --locked
+cargo clippy --workspace --locked -- -D clippy::panic -D clippy::unwrap_used -D clippy::expect_used   # production panic paths
+cargo test -p access-kit --all-features --locked       # the vendored kit's full suite
 ACCESS_PUBLIC_URL=http://127.0.0.1:5173 cargo run      # API on :8585 for frontend dev
 cargo run -- demo                                      # seeds an EMPTY database with synthetic data
 cargo run -- reset-password <username>
 
-# Tracker tests (run at the repo root)
-node --test src/api/tests/tracker.test.mjs
+# Tracker tests (run at the repo root; the *-server test needs target/debug/lite-cdp)
+node --test src/api/tests/*.test.mjs
 
 # Frontend (run in src/web); there is no lint script, `build` is `tsc -b && vite build`
 pnpm install && pnpm test && pnpm build
@@ -68,9 +70,11 @@ To re-capture the README screenshots, follow the section "Re-capturing the scree
   - lucide icons at 16, 20 or 24 px with stroke 1.5;
   - no `backdrop-filter`, and no Tailwind shadow or blur utilities.
 
-  Also keep text at 12px or larger. Use the theme-aware `--ui-*` tokens in `src/web/src/polish.css` (`--ui-chrome-*`, `--ui-panel-*`, `--ui-story-*`, `--ui-code-*` and the base `--ui-*` set) instead of new colours, and never hard-code a dark surface. Keep accessible names and roles stable, because the tests and capture scripts select elements by them.
-- **access-kit.** Do not hand-edit `crates/access-kit/`. It changes only through a shared patch that keeps the public copies byte-identical, followed by `python3 -B crates/access-kit/scripts/snapshot.py --write` and `--check` (the 2026-12-09 password rule is the last example).
+  Body text is 13px or larger, chart and meta text 12px or larger. Use the theme-aware `--ui-*` tokens in `src/web/src/styles/tokens.css` (`--ui-chrome-*`, `--ui-panel-*`, `--ui-story-*`, `--ui-code-*` and the base `--ui-*` set) instead of new colours, and never hard-code a dark surface. Keep accessible names and roles stable, because the tests and capture scripts select elements by them.
+- **access-kit.** Do not hand-edit `crates/access-kit/`. There is one kit lineage: change the canonical copy, then replace the whole folder in every host and run `python3 -B crates/access-kit/scripts/snapshot.py --check` (last replaced on 2026-12-25). Password hashing, the sign-in attempt limit (`LoginGuard`) and the client address (`ClientResolver`, `ACCESS_TRUSTED_PROXIES`) come from the kit; do not add a second version in the host.
 - **Passwords are 8–200 characters everywhere (owner decision, 2026-12-09).** That covers first-run setup, password changes, administrator dialogs and self-registration. The frontend reads the rule from `src/web/src/lib/passwordRules.ts`; the API enforces it in `auth::validate_password` and in the access-kit registration.
+- **Usernames are 3–64 characters `[A-Za-z0-9_.-]`, display names 1–100.** The frontend reads both from `src/web/src/lib/accountRules.ts`; the API enforces them in `auth::validate_username` and `auth::clean_display_name`, and access-kit in its registration.
+- **One of each in the frontend.** One fetch wrapper (`request` in `src/web/src/api.ts`, also used by `access/` and `registration/`), one `Dialog` and one `useConfirm` (`components/ui.tsx`) for every destructive action, one `copyText` (`lib/clipboard.ts`), one form-draft hook (`useDraft` in `lib/hooks.ts`). Extend these instead of adding a second version.
 - **Rust incremental builds stay off.** `.cargo/config.toml` at the repo root sets `[build] incremental = false` for every package here. Incremental caches filled the disk on the owner's machine. Do not re-enable it, and do not set `CARGO_INCREMENTAL=1`. **Run `cargo clean` (in `src/api`, and in `crates/access-kit` if you built there) when you finish a work session.**
 - **CI.** GitHub Actions on this account is blocked by a billing limit. A red or never-started CI run is not evidence that the code is broken, so verify locally with the commands above.
 - **Git.** Commit, push or open PRs only when the owner asks.
@@ -81,22 +85,17 @@ To re-capture the README screenshots, follow the section "Re-capturing the scree
   - Dev origin: exactly `http://127.0.0.1:5173`.
   - `CDP_PUBLIC_URL` and `ACCESS_PUBLIC_URL` must share an origin.
 
-## Known gaps (as of 2026-12-09)
+## Known gaps (as of 2026-12-25)
 
-- The 2026-12 work (the UI polish in `polish.css`, the bilingual README, the refreshed screenshots and this context) shipped on 2026-12-08 in one squash-merged pull request.
-- The Docker Compose / nginx path and `docs/verify-signal-compose.py` were not re-run after the 2026-12 UI changes. Neither was `docs/verify-insights.py`.
-- Real GitHub and Google sign-in has never been exercised against the real providers; only the feature-gated loopback mock provider has been used (last run 2026-12-08, for the access screenshots and recording).
-- No committed script produces `first-login-*.png` or `access-login-unconfigured.png`; both sets were captured ad hoc (last on 2026-12-09, see verification.md). Every other documentation image and both recordings come from the scripts in `docs/` and were re-captured on 2026-12-09 with the light-end-to-end theme.
+- The 2026-12 work (the UI polish, the bilingual README, the refreshed screenshots and this context) shipped on 2026-12-08 in one squash-merged pull request.
+- Real GitHub and Google sign-in has never been exercised against the real providers; only the feature-gated loopback mock provider has been used (last run 2026-12-25, for the access screenshots and recording).
+- No committed script produces `first-login-*.png` or `access-login-unconfigured.png`; both sets were captured ad hoc (last on 2026-12-25, see verification.md). Every other documentation image and both recordings come from the scripts in `docs/` and were re-captured on 2026-12-25.
 - The theme audit that proves "no dark slabs in light mode, WCAG AA text in both themes" is a scratch script, not committed (method in verification.md).
 - The README cover is a light/dark pair: `docs/images/cover.svg` (light) and `cover-dark.svg` (dark), switched with `<picture>`. Edit both together and keep the light one light end to end. `cover-preview.png` is the light cover rendered at 1440 × 720 (the same steps as `docs/verify-signal-console.py`).
-- `polish.css` overrides older rules in `index.css` and `signal-console.css` rather than replacing them; they have not been consolidated yet.
+- The unsaved-changes guard (`lib/unsaved.tsx`, `useBlocker`) covers links, the site switcher, Back and closing the tab. Signing out does not ask.
 - 2026-12-08: names of the private sibling projects were removed from the current tree: the design specs `docs/superpowers/specs/2026-11-27-themed-motion-design.md` and `2026-11-27-access-design.md` (now labelled 「私有儀表板 A／B／C」, private dashboards A/B/C), `docs/registration-verification.md`, `docs/verify-registration.py` (the admin page now comes from `--admin-path`, default `/settings`), unused fixture fields in `src/web/src/registration/ProfileName.test.tsx`, and the vendored `crates/access-kit` `INTERFACES.md` / `VERIFICATION.md` (`SNAPSHOT.json` regenerated; the four public copies are identical). Older git history still contains the names; it was deliberately not rewritten. Do not add such names back. A case-insensitive name scan also matches one romanised given name in the synthetic name table of `src/api/src/demo.rs`; it is an ordinary personal name and was left as it is.
-- The 12px card radius in `polish.css` departs from the 0/4/8px rule in `docs/superpowers/specs/2026-11-27-themed-motion-design.md` (see [decisions.md](context/decisions.md)).
-- Small UI issues remain at 390px wide:
-  - the identity simulator's SVG label is small;
-  - the return-grid row titles wrap.
-
-  The journey chart scrolls horizontally when there are many events; that is by design.
+- The 12px card radius (`--ui-radius`) departs from the 0/4/8px rule in `docs/superpowers/specs/2026-11-27-themed-motion-design.md` (see [decisions.md](context/decisions.md)).
+- The journey chart scrolls horizontally when there are many events; that is by design.
 
 ## Context records
 

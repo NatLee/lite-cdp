@@ -2,28 +2,28 @@ English | [繁體中文](tour.zh_tw.md) · [Back to the README](../README.md)
 
 # A tour of Lite CDP
 
-Signal Console answers three questions: **what was sent in, why two records are considered the same person, and which events actually arrived**. Light mode is light end to end: a white header and navigation, a white journey chart with a deep-olive route and lime highlights, and soft olive tints for the install hero and the sign-in story. Dark mode keeps the graphite look. The site switcher and navigation stay at the top, leaving the full width for lists, identities and behaviour timelines. Every screen below comes from an isolated, fictional demo (`lite-cdp demo`), and every number is computed by the API. Light, dark and mobile views share one set of colour and spacing tokens.
+Signal Console answers three questions: **what was sent in, why two records are considered the same person, and which events actually arrived**. Light mode is light end to end: a white header and navigation, a white journey chart with a deep-olive route and lime highlights, and soft olive tints for the install status bar and the sign-in story. Dark mode keeps the graphite look. The site switcher and navigation stay at the top, leaving the full width for lists, identities and behaviour timelines. Every screen below comes from an isolated, fictional demo (`lite-cdp demo`), and every number is computed by the API. Light, dark and mobile views share one set of colour and spacing tokens.
 
 ## Overview: start from a single visit
 
-The journey chart at the top lists the six most recent visitors. Pick one, then pick a visit: the latest 50 events are grouped by the `session_id` that was actually recorded, and pageviews, interactions and identifications are laid out as one event path. Click a node to see its time, page, referrer and properties. Nodes are evenly spaced to show order, not duration, and because data may span several pages the screen says so when a visit may be incomplete.
+Four metric cards open the page: total visitors, then visitors, pageviews and recognised members for the last 7 days. The journey chart below them lists the six most recent visitors. Pick one, then pick a visit: the latest 50 events are grouped by the `session_id` that was actually recorded, and pageviews, interactions and identifications are laid out as one event path. Click a node to see its time, page, referrer and properties. Nodes are evenly spaced to show order, not duration, and because data may span several pages the screen says so when a visit may be incomplete.
 
-![Overview (總覽): journey chart, metric cards, daily traffic and current identity distribution](images/screenshot-overview-light.png)
+![Overview (總覽): metric cards, journey chart, daily traffic and current identity distribution](images/screenshot-overview-light.png)
 
-Below the chart are four metric cards, the daily curve and the return grid:
+Below the chart are the daily curve and the return grid:
 
-- **Daily signal**: switch between pageviews and daily visitors, then click the chart or drag the date axis to read a single day; it works from the keyboard too. Daily visitors are de-duplicated per day, so the daily figures cannot be summed into a total for the period.
-- **Return grid**: identified members and anonymous visitors, split by last visit into within 7 days, 7–30 days and more than 30 days. Each person sits in exactly one cell and percentages use all visitors of the site as the denominator. Click a cell to open the list with the same filters. This is the current distribution, not a conversion rate.
+- **Daily signal** (每日訊號): switch between pageviews and daily visitors, then click the chart or drag the date axis to read a single day; it works from the keyboard too. Daily visitors are de-duplicated per day, so the daily figures cannot be summed into a total for the period.
+- **Return grid** (回訪座標): identified members and anonymous visitors, split by last visit into within 7 days, 7–30 days and more than 30 days. Each person sits in exactly one cell and percentages use all visitors of the site as the denominator. Click a cell to open the list with the same filters. This is the current distribution, not a conversion rate.
 
 ![Journey chart detail: a customer journey grouped by real sessions](images/screenshot-journey-light.png)
 
 ## People and individual journeys
 
-The people list (名單) can be filtered by search, identity, label, segment and recent activity, and the result exports straight to CSV. On phones the secondary columns collapse and labels move under the name, so there is no sideways scrolling.
+The people list (名單) can be filtered by search, identity, label, segment and recent activity, and the result exports straight to CSV. One export holds at most 50,000 people; when more match, the page says so and suggests splitting the list. On phones the secondary columns collapse and labels move under the name, so there is no sideways scrolling.
 
 ![People list (名單)](images/screenshot-people-light.png)
 
-A person's page has a wide journey chart that switches between visits and event types. Below it are the event-by-event record with "load earlier events", plus identity, labels, devices and referrers. Administrators can delete a person's entire data from here.
+A person's page opens with how recently and how often they came. The journey chart switches between visits and event types, with the event-by-event record and "load earlier events" below it; identity, labels, top pages, referrers and devices sit beside it. Administrators can delete a person's entire data from here.
 
 ![Individual journey](images/screenshot-person-light.png)
 
@@ -44,12 +44,14 @@ Segments (分群) combine labels, referrer, email, recency and page count into a
 
 ## Install and settings: look first, then collect
 
-Each site configures consent, DNT, automatic pageview/click/scroll capture, SPA mode, query and referrer cleanup, ignored regions, the traits allowlist and identity policy here (安裝與設定). A minimum-collection preset is one click away; nothing applies until you press save. HTML, React/Vite, Next.js, Vue/Vite, Nuxt 3/4 and GTM each have an example with lifecycle notes.
+The page (安裝與設定) has one tab per task, and opens on the snippet to paste into your site. HTML, React/Vite, Next.js, Vue/Vite, Nuxt 3/4 and GTM each have an example with lifecycle notes. A form with changes you have not saved is marked 未儲存 (unsaved), keeps them while you switch tabs or save another form, and asks before you leave the page.
 
 ![Install and settings (安裝與設定)](images/screenshot-install-light.png)
 ![Framework installation and the consent/login lifecycle guide](images/signal-install-light.png)
 
-The identity simulator on the same page walks through a return visit, cross-device login, logout, cleared storage, refused consent and a duplicate installation. Change the input on the left, read the outgoing payload in the middle, and see the identity match on the right. Everything stays in the local demonstration; nothing is written to analytics.
+Under 採集政策 (Collection policy) each site configures consent, DNT, automatic pageview/click/scroll capture, SPA mode, query and referrer cleanup, ignored regions, the traits allowlist and identity policy. A minimum-collection preset is one click away; nothing applies until you press save. Administrators also get 網站設定 (Site settings) for the allowed origins, who can see the site, the tracking key and deletion.
+
+The identity simulator under 身分演練 (Identity lab) walks through a return visit, cross-device login, logout, cleared storage, refused consent and a duplicate installation. Change the input on the left, read the outgoing payload in the middle, and see the identity match on the right. Everything stays in the local demonstration; nothing is written to analytics.
 
 ![Identity simulator: two browsers merge after explicitly sending the same member ID](images/signal-identity-light.png)
 
@@ -91,7 +93,7 @@ At 390px wide the page never scrolls sideways: navigation folds into a menu, the
 - **Journey chart and personal timeline**: which pages, from where, on what device, which events, one section per visit.
 - **Labels and segments**: rule-based labels are recalculated retroactively; segments preview their size live and always return the current result.
 - **Return grid and daily signal**: see at a glance how active members and anonymous visitors are, and how traffic moves day by day.
-- **CSV export**: lists and segments both export, honouring identity, recency, search, label and segment filters.
+- **CSV export**: lists and segments both export, honouring identity, recency, search, label and segment filters. Each row carries the email and the `user_id`.
 - **Multiple sites and accounts**: each site has its own tracking key and allowed origins. Members only see the sites assigned to them.
 - **Privacy**: visitor IPs are not stored; events can expire after a set number of days; a person can be deleted entirely; the browser's Do Not Track can be respected.
 - **Accounts**: whoever opens the page first creates the administrator; there is no default account and no default password. Passwords are hashed with Argon2 and sign-in uses an HttpOnly cookie. Later members are added by an administrator, or apply and get reviewed according to the registration setting.

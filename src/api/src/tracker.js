@@ -14,7 +14,7 @@
     return;
   }
   var policy = null, active = false, consent = null, namespace = "", anonId = "", sessionId = "";
-  var queue = [], identity = null, timer = null, lastUrl = null, reached = {}, removers = [];
+  var queue = [], identity = null, timer = null, lastUrl = null, untitled = null, reached = {}, removers = [];
   var inFlight = new Set(), readyCallbacks = [];
   var initializationCalls = [], afterIdentity = [], identityBusy = false, identityPending = false, configurationSettled = false;
   var localRevision = 0, confirmedMutation = "";
@@ -112,6 +112,8 @@
   function transport(payload, attempt, epoch, leaving) {
     if (!active || epoch !== generation) { inFlight.delete(payload); return; }
     var body;
+    // Lets the collector correct a device clock that is wrong.
+    payload.sent_at = new Date().toISOString();
     try { body = JSON.stringify(payload); }
     catch (_) { inFlight.delete(payload); diagnostics.dropped += payload.events.length; diagnose("invalid_payload"); return; }
     if (new Blob([body]).size > 60 * 1024) {
@@ -137,6 +139,8 @@
         if (disposition === "stale") { diagnostics.dropped += payload.events.length; diagnose("stale_identity"); }
         else if (!payload.test_token && (disposition === "applied" || disposition === "replayed") && payload.identify && identity && payload.identify.mutation_id === identity.mutation_id) confirmedMutation = identity.mutation_id;
         if (active && epoch === generation) { diagnostics.status = "collecting"; emit(); }
+        // 200 rather than 204: accepted, except for the fields listed in the body.
+        if (res.status === 200 && disposition !== "stale") return res.json().then(reportRejected, function () {});
       }).catch(function (err) {
         clearTimeout(timeout);
         if (!active || epoch !== generation) { inFlight.delete(payload); return; }
@@ -144,15 +148,32 @@
         else { inFlight.delete(payload); diagnostics.dropped += payload.events.length; diagnose(err.message || "network_error"); }
       });
   }
+  function reportRejected(result) {
+    var events = result.rejected.filter(function (item) { return item.field.indexOf("events[") === 0; }).length;
+    diagnostics.dropped += events; diagnose(events ? "events_rejected" : "identity_rejected");
+  }
+  // Routers usually set the title after changing the URL, so take it as late as possible.
+  function refreshTitle() {
+    if (untitled && routeUrl() === lastUrl) untitled.title = document.title.slice(0, 300);
+  }
+  // The identity these events belong to. The collector only compares the subject with the device's
+  // current person, so another tab identifying the same member does not make this page stale.
+  function identityContext() {
+    var context = {mutation_id:identity.mutation_id,revision:identity.revision};
+    if (identity.user_id) context.user_id = identity.user_id;
+    else if (identity.email) context.email = identity.email;
+    return context;
+  }
   function flush(leaving) {
     clearTimeout(timer); timer = null; syncEpoch();
     if (!active) return;
     if (identityBusy) { defer(afterIdentity,function () { flush(leaving); }); return; }
+    refreshTitle(); untitled = null;
     if (!queue.length && !identityPending) return;
     var payload = { key: key, anon_id: anonId, session_id: sessionId, consent: consent === true, events: queue.splice(0, 50) };
     if (identity) {
       if (identityPending || confirmedMutation !== identity.mutation_id) payload.identify = identity;
-      else payload.identity_context = {mutation_id:identity.mutation_id,revision:identity.revision};
+      else payload.identity_context = identityContext();
     }
     identityPending = false;
     if (testToken) payload.test_token = testToken;
@@ -170,19 +191,20 @@
     queue.push(event); schedule(); return event;
   }
   function routeUrl() { return policy.spa_mode === "hash" ? location.href : location.href.split("#")[0]; }
-  function page() {
+  function page(automatic) {
     if (!active) return;
-    if (identityBusy) { defer(afterIdentity,page); return; }
+    if (identityBusy) { defer(afterIdentity,function () { page(automatic); }); return; }
     var event = push("pageview");
     if (event) event.referrer = sanitize(lastUrl === null ? document.referrer : lastUrl, policy.referrer_scope);
     if (active) { lastUrl = routeUrl(); reached = {}; }
+    if (automatic && queue.indexOf(event) >= 0) untitled = event;
   }
   function listen(target, name, handler, opts) {
     target.addEventListener(name, handler, opts);
     removers.push(function () { target.removeEventListener(name, handler, opts); });
   }
   function stop() {
-    active = false; generation++; inFlight.clear(); clearTimeout(timer); timer = null; queue = []; identity = null; identityPending = false; confirmedMutation = ""; afterIdentity = []; initializationCalls = [];
+    active = false; generation++; inFlight.clear(); clearTimeout(timer); timer = null; queue = []; identity = null; identityPending = false; confirmedMutation = ""; afterIdentity = []; initializationCalls = []; untitled = null;
     removers.splice(0).forEach(function (removeListener) { removeListener(); });
     diagnostics.status = dnt() ? "dnt" : "consent_required"; emit();
   }
@@ -204,16 +226,19 @@
     }
     anonId = stored("localStorage", "_anon_id"); sessionId = stored("sessionStorage", "_session_id");
     observedEpoch = read("localStorage", namespace + "_epoch"); active = true; lastUrl = null; diagnostics.status = "ready";
-    var changed = function () { setTimeout(function () { if (active && routeUrl() !== lastUrl) page(); }, 0); };
+    var changed = function () { setTimeout(function () { if (active && routeUrl() !== lastUrl) page(true); }, 0); };
     if (policy.auto_page && policy.spa_mode !== "manual") {
       ["pushState", "replaceState"].forEach(function (method) {
         var original = history[method]; if (typeof original !== "function") return;
-        var wrapped = function () { var result = original.apply(this, arguments); changed(); return result; };
+        var wrapped = function () { refreshTitle(); var result = original.apply(this, arguments); changed(); return result; };
         history[method] = wrapped; removers.push(function () { if (history[method] === wrapped) history[method] = original; });
       });
       listen(window, "popstate", changed);
       if (policy.spa_mode === "hash") listen(window, "hashchange", changed);
     }
+    // Back/forward can restore this page without running the script again. That is a page view too,
+    // and push() first catches up with a logout or revocation that happened while it was frozen.
+    if (policy.auto_page) listen(window, "pageshow", function (e) { if (e.persisted) page(true); });
     if (policy.auto_click) listen(document, "click", function (e) {
       var target = e.target && e.target.closest ? e.target.closest("a,button,[data-cdp-click]") : null;
       if (!target || target.closest("[data-cdp-ignore]")) return;
@@ -222,7 +247,7 @@
       var name = explicit || (policy.click_text ? target.innerText || target.getAttribute("aria-label") : target.tagName.toLowerCase());
       var props = { element: target.tagName.toLowerCase() };
       if (target.href) props.href = sanitize(target.href);
-      push("click", String(name || "click").replace(/\s+/g, " ").trim().slice(0, 80), props);
+      push("click", String(name || "").replace(/\s+/g, " ").trim().slice(0, 80) || props.element, props);
     }, true);
     if (policy.auto_scroll) {
       var measuring = false;
@@ -240,7 +265,7 @@
     listen(window, "pagehide", function () { flush(true); });
     listen(document, "visibilitychange", function () { if (document.visibilityState === "hidden") flush(true); });
     listen(window, "storage", syncEpoch);
-    if (policy.auto_page) page(); emit();
+    if (policy.auto_page) page(true); emit();
   }
   var api = {
     loaded: true, key: key, endpoint: endpoint,
@@ -274,7 +299,7 @@
         .finally(function () { identityBusy = false; drainIdentity(); });
     },
     track: function (name, props) { if (name) push("custom", name, props); },
-    page: page,
+    page: function () { page(false); },
     reset: function () {
       if (!active) return; flush(false); generation++; identity = null; identityPending = false; confirmedMutation = "";
       remove("localStorage", namespace + "_anon_id"); remove("sessionStorage", namespace + "_session_id");

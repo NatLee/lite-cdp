@@ -10,7 +10,7 @@ cd lite-cdp
 docker compose up -d --build
 ```
 
-Only nginx publishes `8585`. It serves the frontend assets and forwards API, OAuth and MCP traffic to the internal `lite-cdp` service. Data stays in the same SQLite volume as before.
+Only nginx publishes `8585`. It serves the frontend assets and forwards API, OAuth and MCP traffic to the internal `lite-cdp` service. Data stays in one SQLite volume.
 
 ```mermaid
 flowchart LR
@@ -31,7 +31,7 @@ Open <http://127.0.0.1:8585>. The first visit asks you to create the administrat
    <script async src="http://127.0.0.1:8585/t.js" data-key="your-tracking-key"></script>
    ```
 
-3. Choose a scope under 採集設定 (Collection settings) and save. Existing sites, and API calls that omit the settings, keep the legacy behaviour; for new deployments, start from the minimum-collection preset and wire up the consent callback below.
+3. On the same page, choose what to collect under 採集政策 (Collection policy) and save. Start from the minimum-collection preset and wire up the consent callback below; a site that never saves a policy collects pageviews, clicks and scrolls without asking for consent.
 4. Confirm the origin and events with an installation test receipt first. Real pageviews only reach the list once the test code is removed.
 
 To see what it looks like with data, create a sample account, site and visitors in an **empty** database (the password is printed to the terminal):
@@ -94,14 +94,14 @@ send("track", "add_to_cart", { sku: "A-1001", price: 1280 });
 Put a reverse proxy with HTTPS in front (Caddy, nginx, …), then set:
 
 - `CDP_PUBLIC_URL`: the externally visible URL. The snippet on the install page is built from it, and when it is https the session cookie gets `Secure`.
-- `CDP_TRUST_PROXY=true`: rate limiting is per IP, and this is how the server sees the visitor's real IP.
+- `ACCESS_TRUSTED_PROXIES`: exactly how many reverse proxies a request passes before it reaches the server. Use `2` with your HTTPS proxy in front of the bundled nginx, or `1` when the proxy talks to the server directly. Sign-in and rate limits count per visitor address: too low and all visitors share one limit, too high and a visitor can fake an address. Every proxy must add its peer to `X-Forwarded-For`.
 - Fill in each site's allowed origins with its own URL. The tracking key is in your page source and anyone can read it; once origins are set, another website cannot send data with your key.
 
 ## Privacy
 
 Lite CDP stores personal data. Inform visitors and obtain consent as the law where you operate requires. The software itself does the following:
 
-- **No IP storage.** IPs are used only in memory for rate limiting.
+- **No IP storage.** IPs are used only in memory for rate limiting. They are not in the database or in the logs of the bundled nginx and API; a proxy you put in front has its own logs.
 - **No cookies or fingerprinting to recognise people.** The tracker stores a cryptographically random ID in first-party `localStorage`, isolated per site ID. A different origin (including subdomains), another device, a private window or cleared storage is never recognised automatically. Only logging in with the same `user_id` connects them within one CDP site. The admin console itself signs in with a separate HttpOnly cookie.
 - **Configurable retention.** `CDP_RETENTION_DAYS=365` removes events older than a year every 6 hours; by default nothing is deleted.
 - **Delete a person.** An administrator presses delete on that person's page and their data, events and labels go together.
@@ -118,8 +118,8 @@ Everything is an environment variable and everything is optional. With docker co
 | `CDP_PORT` | `8585` | Port published by docker compose |
 | `CDP_PUBLIC_URL` | | Externally visible URL, for example `https://cdp.example.com` |
 | `CDP_COOKIE_SECURE` | Follows `CDP_PUBLIC_URL` | `true` / `false`, forces whether the cookie carries `Secure` |
-| `CDP_TRUST_PROXY` | `false` | Set `true` behind a reverse proxy so the visitor IP comes from `X-Forwarded-For` |
-| `CDP_RATE_LIMIT` | `600` | Maximum submissions per IP per minute; `0` disables the limit |
+| `ACCESS_TRUSTED_PROXIES` | `0`; Docker Compose `1` | How many trusted reverse proxies stand in front of the server, 0 to 8; `2` when another HTTPS proxy sits in front of the bundled nginx |
+| `CDP_RATE_LIMIT` | `600` | Maximum submissions per address per minute (an IPv6 /64 counts as one); `0` disables the limit |
 | `CDP_RETENTION_DAYS` | `0` | Days to keep events before automatic deletion; `0` keeps them |
 | `CDP_BIND` | `0.0.0.0:8585` | Address the server listens on |
 | `CDP_DATA_DIR` | `data` (`/app/data` in the image) | Folder for the SQLite database |
@@ -127,4 +127,14 @@ Everything is an environment variable and everything is optional. With docker co
 | `CDP_STATIC_DIR` | `src/web/dist` (`/app/web` in the image) | Location of the frontend files |
 | `CDP_DEMO_PASSWORD` | Randomly generated | Password for the sample account created by the `demo` command |
 
-All data lives in the SQLite file inside the `lite-cdp-data` volume. Back up that file and you are done.
+### Backup
+
+All data lives in one SQLite database inside the `lite-cdp-data` volume. While the server runs, recent writes sit in a separate `lite-cdp.db-wal` file, so copying only `lite-cdp.db` loses them. Stop the API first, then copy the whole folder:
+
+```bash
+docker compose stop lite-cdp
+docker compose cp lite-cdp:/app/data ./lite-cdp-backup
+docker compose start lite-cdp
+```
+
+To back up without stopping, run SQLite's own online backup against the database file (this needs the `sqlite3` tool): `sqlite3 lite-cdp.db ".backup 'lite-cdp-backup.db'"`. Never copy the files of a running server directly.

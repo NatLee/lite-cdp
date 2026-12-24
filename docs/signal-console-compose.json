@@ -11,7 +11,12 @@
     "legacy identity replay guard",
     "ordered stale identity guard",
     "acknowledged identity cursor",
-    "nonroot backend with no published port"
+    "nonroot backend with no published port",
+    "gzip and cache policy",
+    "forged X-Forwarded-For cannot pass the sign-in limit",
+    "no client address in the logs",
+    "separate collection limits behind two proxies",
+    "session survives a replaced backend"
   ],
   "disposable_project": true
 }

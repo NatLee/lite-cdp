@@ -10,7 +10,7 @@ cd lite-cdp
 docker compose up -d --build
 ```
 
-只有 nginx 發布 `8585`；前端資產由 nginx 提供，API、OAuth 與 MCP 轉送至內部 `lite-cdp`。資料仍保存於原本的 SQLite volume。
+只有 nginx 發布 `8585`；前端資產由 nginx 提供，API、OAuth 與 MCP 轉送至內部 `lite-cdp`。資料保存在一個 SQLite volume。
 
 ```mermaid
 flowchart LR
@@ -31,7 +31,7 @@ flowchart LR
    <script async src="http://127.0.0.1:8585/t.js" data-key="你的追蹤金鑰"></script>
    ```
 
-3. 在「採集設定」選擇範圍並儲存。既有網站與省略設定的 API 呼叫維持舊版行為；新部署建議使用「最少採集設定」，並接上下面的同意回呼。
+3. 在同一頁的「採集政策」選擇要收什麼並儲存。建議從「最少採集設定」開始，並接上下面的同意回呼；一直沒有儲存政策的網站，會不經同意就記錄瀏覽、點擊和捲動。
 4. 先用安裝測試回執確認來源與事件；移除測試碼後，正式瀏覽才會進入名單。
 
 想先看有資料的樣子，可以在**空的**資料庫裡建立範例帳號、網站和訪客（密碼會印在畫面上）：
@@ -94,14 +94,14 @@ send("track", "add_to_cart", { sku: "A-1001", price: 1280 });
 前面放一個有 HTTPS 的反向代理（Caddy、nginx…），然後設定：
 
 - `CDP_PUBLIC_URL`：外部看到的網址。「安裝與設定」頁的追蹤程式碼用它組，是 https 時登入 cookie 會加 `Secure`。
-- `CDP_TRUST_PROXY=true`：流量限制是照 IP 算的，這樣才看得到訪客真正的 IP。
+- `ACCESS_TRUSTED_PROXIES`：請求到伺服器之前剛好經過幾層反向代理。你的 HTTPS 代理放在內建 nginx 前面時設 `2`，代理直接接到伺服器時設 `1`。登入和流量限制都是照訪客的位址算：設太小，所有訪客會共用同一份限制；設太大，訪客可以假造位址。每一層代理都要把自己看到的位址加進 `X-Forwarded-For`。
 - 每個網站的「允許的來源」填上自己的網址。追蹤金鑰本來就寫在網頁原始碼裡，誰都看得到；填了之後，別的網站拿你的金鑰也送不進資料。
 
 ## 隱私
 
 Lite CDP 存的是個人資料，請照你所在地的法規告知訪客並取得同意。它自己做了這幾件事：
 
-- **不存 IP。** IP 只在記憶體裡用來限制流量。
+- **不存 IP。** IP 只在記憶體裡用來限制流量，不會進資料庫，也不會出現在內附的 nginx 和 API 記錄檔裡；自己在前面加的反向代理有它自己的記錄檔。
 - **不以 cookie 或指紋認人。** 追蹤器以 crypto 隨機編號存於 first-party `localStorage`，再依 site ID 隔離。不同 origin（含子網域）、裝置、無痕或清除儲存後都不會自動相認。登入相同 `user_id` 才能在同一 CDP 網站下連起來。管理台登入另外使用 HttpOnly cookie。
 - **可以設定保留期限。** `CDP_RETENTION_DAYS=365` 每 6 小時清理一年以前的事件；預設不刪。
 - **可以刪掉一個人。** 管理員在那個人的頁面按刪除，他的資料、事件和標籤會一起刪掉。
@@ -118,8 +118,8 @@ Lite CDP 存的是個人資料，請照你所在地的法規告知訪客並取�
 | `CDP_PORT` | `8585` | docker compose 對外的 port |
 | `CDP_PUBLIC_URL` | | 外部看到的網址，例如 `https://cdp.example.com` |
 | `CDP_COOKIE_SECURE` | 看 `CDP_PUBLIC_URL` | `true` / `false`，強制指定 cookie 要不要加 `Secure` |
-| `CDP_TRUST_PROXY` | `false` | 前面有反向代理時設 `true`，訪客的 IP 改看 `X-Forwarded-For` |
-| `CDP_RATE_LIMIT` | `600` | 同一個 IP 一分鐘最多送幾次資料，`0` 是不限制 |
+| `ACCESS_TRUSTED_PROXIES` | `0`；Docker Compose 是 `1` | 前面有幾層可信任的反向代理，0 到 8；內建 nginx 前面再放一層 HTTPS 代理就設 `2` |
+| `CDP_RATE_LIMIT` | `600` | 同一個位址一分鐘最多送幾次資料（IPv6 以 /64 為一個），`0` 是不限制 |
 | `CDP_RETENTION_DAYS` | `0` | 事件留幾天，過期自動刪除；`0` 是不刪 |
 | `CDP_BIND` | `0.0.0.0:8585` | 伺服器聽的位址 |
 | `CDP_DATA_DIR` | `data`（映像檔裡是 `/app/data`） | 放 SQLite 資料庫的資料夾 |
@@ -127,4 +127,14 @@ Lite CDP 存的是個人資料，請照你所在地的法規告知訪客並取�
 | `CDP_STATIC_DIR` | `src/web/dist`（映像檔裡是 `/app/web`） | 前端檔案的位置 |
 | `CDP_DEMO_PASSWORD` | 隨機產生 | `demo` 指令建立的範例帳號要用的密碼 |
 
-資料都在 `lite-cdp-data` 這個 volume 的 SQLite 檔案裡，備份那個檔案就好。
+### 備份
+
+資料都在 `lite-cdp-data` 這個 volume 的一個 SQLite 資料庫裡。伺服器執行時，最近寫入的資料會先放在另一個檔案 `lite-cdp.db-wal`，只複製 `lite-cdp.db` 會漏掉這些資料。請先停下 API，再複製整個資料夾：
+
+```bash
+docker compose stop lite-cdp
+docker compose cp lite-cdp:/app/data ./lite-cdp-backup
+docker compose start lite-cdp
+```
+
+不想停機的話，用 SQLite 自己的線上備份（需要 `sqlite3` 工具）：`sqlite3 lite-cdp.db ".backup 'lite-cdp-backup.db'"`。不要直接複製執行中伺服器的檔案。

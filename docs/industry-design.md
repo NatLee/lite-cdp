@@ -1,5 +1,7 @@
 # Journey Observatory
 
+> **Historical record.** This describes the design when it was written; the palette, the order of the overview and the installation page have changed since. For the current screens see the [tour](tour.md).
+
 The original tracking service separates customer summaries, identity, URL lists, labels and UUID event history. Recorded actions and timestamps are the basis for this redesign: an instrument for reading an observed visit, followed by the existing audience and daily-volume analysis.
 
 The overview loads the six most recently seen people from the selected site's existing people API. Selecting a person loads their latest 50 events. The route groups only the recorded `session_id`, sorts each group by timestamp then event ID, and separates missing IDs into individual records. Session keys and missing-record keys use separate namespaces. Changing the person remounts its event loader so another visitor's route is never reused.
